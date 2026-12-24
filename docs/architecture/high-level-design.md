@@ -34,6 +34,6 @@ None of these is built; there is no requirement for them yet.
 
 ## Failure behaviour
 
-If the database is unreachable, requests fail after the 5-second connection timeout with a generic
-`500`, readiness reports `DOWN`, and liveness stays `UP` so instances are not restarted for a
+If the database is unreachable, requests get `503 SERVICE_UNAVAILABLE` (waiting at most the 5-second
+connection timeout), readiness reports `DOWN`, and liveness stays `UP` so instances are not restarted for a
 database fault. Shutdown is graceful: in-flight requests finish.

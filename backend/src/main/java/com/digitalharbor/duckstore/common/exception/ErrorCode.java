@@ -15,7 +15,8 @@ public enum ErrorCode {
     STALE_VERSION(HttpStatus.CONFLICT),
     AMBIGUOUS_PRICE(HttpStatus.CONFLICT),
     QUANTITY_LIMIT_EXCEEDED(HttpStatus.CONFLICT),
-    INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR);
+    INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR),
+    SERVICE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE);
 
     private final HttpStatus status;
 

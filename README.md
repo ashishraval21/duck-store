@@ -183,7 +183,8 @@ More in [ADR-002](docs/decisions/ADR-002-concurrency-strategy.md).
 
 `size` is 1 to 100. Colors, sizes and shipping modes are case-insensitive on input. Unknown JSON
 fields are rejected. A [Postman collection](postman/duck-store-api.postman_collection.json) walks
-through every endpoint; import it and run it top to bottom on an empty database.
+through every endpoint; import it and run it top to bottom on an empty database. Any endpoint returns
+`503 SERVICE_UNAVAILABLE` while the database is unreachable.
 
 ### Add and edit
 
