@@ -119,6 +119,7 @@ export function DuckWarehousePage() {
             />
             <TablePagination
               component="div"
+              sx={{ '& .MuiTablePagination-selectLabel': { display: { xs: 'none', sm: 'block' } } }}
               count={data.totalElements}
               page={data.page}
               rowsPerPage={pageSize}
