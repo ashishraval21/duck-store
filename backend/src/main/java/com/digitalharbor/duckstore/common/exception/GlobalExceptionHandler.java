@@ -1,8 +1,11 @@
 package com.digitalharbor.duckstore.common.exception;
 
+import com.fasterxml.jackson.databind.JsonMappingException;
 import jakarta.validation.ConstraintViolationException;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -78,9 +81,30 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @Override
     protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        // The parser message names internal classes, so it is deliberately not echoed back.
-        return ResponseEntity.badRequest().body(problem(ErrorCode.MALFORMED_REQUEST,
-                "Request body is not valid JSON, or has an unknown field or a value of the wrong type"));
+        // The parser message names internal classes, so only the field path is taken from it.
+        ProblemDetail problem = problem(ErrorCode.MALFORMED_REQUEST,
+                "Request body is not valid JSON, or has an unknown field or a value of the wrong type");
+        if (ex.getCause() instanceof JsonMappingException mapping && !mapping.getPath().isEmpty()) {
+            String field = mapping.getPath().stream()
+                    .map(JsonMappingException.Reference::getFieldName)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.joining("."));
+            problem.setProperty("errors", List.of(new FieldViolation(field, "is unknown or has an invalid value")));
+        }
+        return ResponseEntity.badRequest().body(problem);
+    }
+
+    /** Gives framework-generated problems (404 path, 405, 415, type mismatch) a code too. */
+    @Override
+    protected ResponseEntity<Object> handleExceptionInternal(Exception ex, Object body, HttpHeaders headers,
+            HttpStatusCode status, WebRequest request) {
+        ResponseEntity<Object> response = super.handleExceptionInternal(ex, body, headers, status, request);
+        if (response != null && response.getBody() instanceof ProblemDetail problem
+                && (problem.getProperties() == null || !problem.getProperties().containsKey("code"))) {
+            HttpStatus resolved = HttpStatus.resolve(status.value());
+            problem.setProperty("code", resolved == null ? "ERROR" : resolved.name());
+        }
+        return response;
     }
 
     private ProblemDetail validationProblem(List<FieldViolation> errors) {
