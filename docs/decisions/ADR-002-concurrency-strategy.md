@@ -1,0 +1,33 @@
+# ADR-002: The database enforces the merge rule
+
+**Status:** accepted
+
+## Context
+Two simultaneous adds of the same color, size and price must produce one record with the summed
+quantity. "Select, then insert or update" lets both requests see "no row" and both insert.
+
+## Decision
+1. A partial unique index makes a second active duplicate impossible:
+   `UNIQUE (color, size, price) WHERE deleted = false`.
+2. Add is one statement: `INSERT … ON CONFLICT … DO UPDATE SET quantity = duck.quantity +
+   excluded.quantity, version = duck.version + 1`. PostgreSQL resolves the conflict under a row lock,
+   so it is correct at the default READ COMMITTED level with no retry loop.
+3. Update and delete use a `version` column. Because the upsert also increments it, an edit prepared
+   before a concurrent add is rejected instead of overwriting the added stock.
+
+## Why not application locks
+`synchronized` or a `ReentrantLock` exists inside one JVM. With two instances, or anything else
+writing to the table, each holds its own lock and both insert. The database is the one place all
+writers share.
+
+## Alternatives
+- **SERIALIZABLE + retry:** correct, but every caller needs retry logic.
+- **`SELECT … FOR UPDATE`:** cannot lock a row that does not exist yet.
+- **Unique index + catch and retry:** works, but the first failed statement aborts the transaction.
+
+## Consequences
+- PostgreSQL-specific SQL (the reason tests run on real PostgreSQL, not H2).
+- Deleted rows are outside the index, so a duck can be re-created after deletion.
+- Writers of one identity queue on its row lock; transactions are a single statement, so the wait is
+  short.
+- The identity sequence advances on conflicts, so ids can have gaps.
