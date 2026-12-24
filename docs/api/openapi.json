@@ -1,0 +1,506 @@
+{
+    "openapi": "3.1.0",
+    "info": {
+        "title": "Duck Store API",
+        "description": "Warehouse inventory and order pricing. Errors use RFC 7807 problem details.",
+        "version": "v1"
+    },
+    "servers": [
+        {
+            "url": "/",
+            "description": "This server"
+        }
+    ],
+    "paths": {
+        "/api/v1/ducks/{id}": {
+            "put": {
+                "tags": [
+                    "Warehouse"
+                ],
+                "summary": "Change price and quantity",
+                "operationId": "update",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateDuckRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Updated",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DuckResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "DUCK_NOT_FOUND",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DuckResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "STALE_VERSION or DUPLICATE_DUCK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DuckResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "Warehouse"
+                ],
+                "summary": "Logically delete a duck",
+                "operationId": "delete",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Deleted"
+                    },
+                    "404": {
+                        "description": "DUCK_NOT_FOUND"
+                    }
+                }
+            }
+        },
+        "/api/v1/store/orders/price": {
+            "post": {
+                "tags": [
+                    "Store"
+                ],
+                "summary": "Price an order (no stock is reserved)",
+                "operationId": "price",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OrderPriceRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Priced",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OrderPriceResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "PRICE_NOT_FOUND",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OrderPriceResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "AMBIGUOUS_PRICE",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OrderPriceResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/ducks": {
+            "get": {
+                "tags": [
+                    "Warehouse"
+                ],
+                "summary": "List active ducks sorted by quantity",
+                "operationId": "list",
+                "parameters": [
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 0,
+                            "maximum": 1000000,
+                            "minimum": 0
+                        }
+                    },
+                    {
+                        "name": "size",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 20,
+                            "maximum": 100,
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "direction",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "asc",
+                            "pattern": "(?i)asc|desc"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DuckPageResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Warehouse"
+                ],
+                "summary": "Add stock, merging with an existing duck of the same color, size and price",
+                "operationId": "add",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AddDuckRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "description": "A new duck was created",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DuckResponse"
+                                }
+                            }
+                        }
+                    },
+                    "200": {
+                        "description": "Quantity was added to an existing duck",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DuckResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "UpdateDuckRequest": {
+                "type": "object",
+                "properties": {
+                    "price": {
+                        "type": "number",
+                        "minimum": 0.01
+                    },
+                    "quantity": {
+                        "type": "integer",
+                        "format": "int32",
+                        "maximum": 1000000000,
+                        "minimum": 0
+                    },
+                    "version": {
+                        "type": "integer",
+                        "format": "int64"
+                    }
+                },
+                "required": [
+                    "price",
+                    "quantity",
+                    "version"
+                ]
+            },
+            "DuckResponse": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "color": {
+                        "type": "string",
+                        "enum": [
+                            "Red",
+                            "Green",
+                            "Yellow",
+                            "Black"
+                        ]
+                    },
+                    "size": {
+                        "type": "string",
+                        "enum": [
+                            "XLarge",
+                            "Large",
+                            "Medium",
+                            "Small",
+                            "XSmall"
+                        ]
+                    },
+                    "price": {
+                        "type": "number"
+                    },
+                    "quantity": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "version": {
+                        "type": "integer",
+                        "format": "int64"
+                    }
+                }
+            },
+            "OrderPriceRequest": {
+                "type": "object",
+                "properties": {
+                    "color": {
+                        "type": "string",
+                        "enum": [
+                            "Red",
+                            "Green",
+                            "Yellow",
+                            "Black"
+                        ]
+                    },
+                    "size": {
+                        "type": "string",
+                        "enum": [
+                            "XLarge",
+                            "Large",
+                            "Medium",
+                            "Small",
+                            "XSmall"
+                        ]
+                    },
+                    "quantity": {
+                        "type": "integer",
+                        "format": "int32",
+                        "maximum": 1000000000,
+                        "minimum": 1
+                    },
+                    "destinationCountry": {
+                        "type": "string",
+                        "maxLength": 100,
+                        "minLength": 0
+                    },
+                    "shippingMode": {
+                        "type": "string",
+                        "enum": [
+                            "Land",
+                            "Air",
+                            "Sea"
+                        ]
+                    }
+                },
+                "required": [
+                    "color",
+                    "destinationCountry",
+                    "quantity",
+                    "shippingMode",
+                    "size"
+                ]
+            },
+            "BreakdownLine": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string",
+                        "enum": [
+                            "BASE_COST",
+                            "QUANTITY_DISCOUNT",
+                            "PACKAGING",
+                            "DESTINATION",
+                            "SHIPPING",
+                            "AIR_SHIPPING_DISCOUNT",
+                            "ROUNDING"
+                        ]
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "amount": {
+                        "type": "number"
+                    }
+                }
+            },
+            "OrderPriceResponse": {
+                "type": "object",
+                "properties": {
+                    "packageType": {
+                        "type": "string",
+                        "enum": [
+                            "Wood",
+                            "Cardboard",
+                            "Plastic"
+                        ]
+                    },
+                    "protectionTypes": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "enum": [
+                                "PolystyreneBalls",
+                                "BubbleWrapBags",
+                                "MoistureAbsorbingBeads"
+                            ]
+                        }
+                    },
+                    "total": {
+                        "type": "number"
+                    },
+                    "currency": {
+                        "type": "string"
+                    },
+                    "unitPrice": {
+                        "type": "number"
+                    },
+                    "destinationCategory": {
+                        "type": "string",
+                        "enum": [
+                            "USA",
+                            "BOLIVIA",
+                            "INDIA",
+                            "OTHER"
+                        ]
+                    },
+                    "breakdown": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/BreakdownLine"
+                        }
+                    }
+                }
+            },
+            "AddDuckRequest": {
+                "type": "object",
+                "properties": {
+                    "color": {
+                        "type": "string",
+                        "enum": [
+                            "Red",
+                            "Green",
+                            "Yellow",
+                            "Black"
+                        ]
+                    },
+                    "size": {
+                        "type": "string",
+                        "enum": [
+                            "XLarge",
+                            "Large",
+                            "Medium",
+                            "Small",
+                            "XSmall"
+                        ]
+                    },
+                    "price": {
+                        "type": "number",
+                        "minimum": 0.01
+                    },
+                    "quantity": {
+                        "type": "integer",
+                        "format": "int32",
+                        "maximum": 1000000000,
+                        "minimum": 1
+                    }
+                },
+                "required": [
+                    "color",
+                    "price",
+                    "quantity",
+                    "size"
+                ]
+            },
+            "DuckPageResponse": {
+                "type": "object",
+                "properties": {
+                    "content": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/DuckResponse"
+                        }
+                    },
+                    "page": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "size": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "totalElements": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "totalPages": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                }
+            }
+        }
+    }
+}
