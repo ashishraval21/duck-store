@@ -1,0 +1,46 @@
+/** Minimal JSON client. Turns RFC 7807 problem responses into {@link ApiError}. */
+
+export interface FieldViolation {
+  field: string;
+  message: string;
+}
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code: string,
+    readonly fieldErrors: FieldViolation[] = [],
+  ) {
+    super(message);
+  }
+}
+
+export async function request<T>(
+  url: string,
+  init: RequestInit = {},
+): Promise<{ status: number; data: T }> {
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      ...init,
+      headers: { 'Content-Type': 'application/json', ...init.headers },
+    });
+  } catch (error) {
+    // An aborted request is not a failure the user should hear about.
+    if (init.signal?.aborted) throw error;
+    throw new ApiError('Cannot reach the server. Check your connection and try again.', 0, 'NETWORK');
+  }
+
+  // 204 has no body; a proxy error page is not JSON.
+  const body = await response.json().catch(() => undefined);
+  if (!response.ok) {
+    throw new ApiError(
+      body?.detail ?? `The server returned an error (${response.status}).`,
+      response.status,
+      body?.code ?? 'UNKNOWN',
+      body?.errors ?? [],
+    );
+  }
+  return { status: response.status, data: body as T };
+}
