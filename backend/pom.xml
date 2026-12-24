@@ -23,6 +23,8 @@
         <testcontainers.version>1.21.4</testcontainers.version>
         <archunit.version>1.4.2</archunit.version>
         <jacoco.version>0.8.14</jacoco.version>
+        <!-- Lets Mockito attach on Java 21 without warnings; JaCoCo prepends its agent through this property. -->
+        <argLine>-XX:+EnableDynamicAgentLoading -Xshare:off</argLine>
     </properties>
 
     <dependencies>

@@ -31,6 +31,12 @@ server:
     include-stacktrace: never
     include-message: never
 
+logging:
+  level:
+    # Hibernate logs every constraint violation as ERROR, including the expected ones answered with
+    # 409. Unexpected errors are still logged, with their stack trace, by GlobalExceptionHandler.
+    org.hibernate.engine.jdbc.spi.SqlExceptionHelper: "off"
+
 management:
   endpoints:
     web:

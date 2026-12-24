@@ -30,7 +30,13 @@ public class OrderPricingService {
     private final ProtectionSelector protection;
     private final PricingEngine engine;
 
-    OrderPricingService(DuckPriceCatalog catalog, PackagingPolicy packaging, ProtectionSelector protection,
+    /**
+     * @param catalog    warehouse price lookup
+     * @param packaging  package rules
+     * @param protection protection rules
+     * @param engine     price calculation
+     */
+    public OrderPricingService(DuckPriceCatalog catalog, PackagingPolicy packaging, ProtectionSelector protection,
             PricingEngine engine) {
         this.catalog = catalog;
         this.packaging = packaging;
