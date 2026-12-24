@@ -11,7 +11,7 @@
   carries the difference.
 
 ## Example
-Base 10.10, wood +5% (0.505), India +19% (1.919). Exact total 12.524 → **12.52**. The rounded lines
+Base 10.10, wood +5% (0.505), India +19% (1.919), before shipping. Exact total 12.524 → **12.52**. The rounded lines
 10.10 + 0.51 + 1.92 = 12.53, so the response adds `ROUNDING -0.01`.
 
 ## Alternative
