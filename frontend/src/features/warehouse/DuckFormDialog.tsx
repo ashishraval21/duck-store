@@ -74,9 +74,11 @@ export function DuckFormDialog({ duck, onSubmit, onClose }: DuckFormDialogProps)
           error={!!fieldState.error}
           helperText={fieldState.error?.message ?? (readOnly ? 'Cannot be changed' : ' ')}
           slotProps={{
-            select: { readOnly },
+            // A read-only field must not look like a dropdown that can be opened.
+            select: readOnly ? { readOnly, IconComponent: () => null } : undefined,
             htmlInput: options ? undefined : { inputMode: name === 'price' ? 'decimal' : 'numeric' },
           }}
+          sx={readOnly ? { '& .MuiInputBase-root': { bgcolor: 'action.hover' } } : undefined}
           fullWidth
         >
           {options?.map((option) => (

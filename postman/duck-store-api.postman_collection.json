@@ -117,7 +117,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"price\": 10.00,\n  \"quantity\": 505,\n  \"version\": {{version}}\n}",
+              "raw": "{\n  \"price\": 10.00,\n  \"quantity\": 600,\n  \"version\": {{version}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
