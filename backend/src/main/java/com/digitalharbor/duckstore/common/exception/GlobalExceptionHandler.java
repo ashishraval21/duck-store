@@ -1,0 +1,97 @@
+package com.digitalharbor.duckstore.common.exception;
+
+import jakarta.validation.ConstraintViolationException;
+import java.util.List;
+import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+
+/**
+ * Turns every failure into an RFC 7807 problem response with a stable {@code code}.
+ * Extending {@link ResponseEntityExceptionHandler} keeps the correct statuses for framework
+ * errors (405, 415 and so on). Internal details are logged, never returned.
+ */
+@RestControllerAdvice
+public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    /** One rejected input field. */
+    record FieldViolation(String field, String message) {
+    }
+
+    @ExceptionHandler(BusinessException.class)
+    ResponseEntity<ProblemDetail> handleBusiness(BusinessException ex) {
+        ProblemDetail problem = problem(ex.code(), ex.getMessage());
+        ex.details().forEach(problem::setProperty);
+        return ResponseEntity.status(ex.code().status()).body(problem);
+    }
+
+    /** Query and path parameter constraint violations. */
+    @ExceptionHandler(ConstraintViolationException.class)
+    ResponseEntity<ProblemDetail> handleConstraint(ConstraintViolationException ex) {
+        List<FieldViolation> errors = ex.getConstraintViolations().stream()
+                .map(v -> new FieldViolation(v.getPropertyPath().toString(), v.getMessage()))
+                .toList();
+        return ResponseEntity.badRequest().body(validationProblem(errors));
+    }
+
+    @ExceptionHandler(Exception.class)
+    ResponseEntity<ProblemDetail> handleUnexpected(Exception ex) {
+        log.error("Unhandled error", ex);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(problem(ErrorCode.INTERNAL_ERROR, "An unexpected error occurred"));
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        List<FieldViolation> errors = ex.getBindingResult().getFieldErrors().stream()
+                .map(e -> new FieldViolation(e.getField(), e.getDefaultMessage()))
+                .toList();
+        return ResponseEntity.badRequest().body(validationProblem(errors));
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleHandlerMethodValidationException(HandlerMethodValidationException ex,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        List<FieldViolation> errors = ex.getParameterValidationResults().stream()
+                .flatMap(result -> result.getResolvableErrors().stream()
+                        .map(e -> new FieldViolation(result.getMethodParameter().getParameterName(),
+                                e.getDefaultMessage())))
+                .toList();
+        return ResponseEntity.badRequest().body(validationProblem(errors));
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        // The parser message names internal classes, so it is deliberately not echoed back.
+        return ResponseEntity.badRequest().body(problem(ErrorCode.MALFORMED_REQUEST,
+                "Request body is not valid JSON, or has an unknown field or a value of the wrong type"));
+    }
+
+    private ProblemDetail validationProblem(List<FieldViolation> errors) {
+        ProblemDetail problem = problem(ErrorCode.VALIDATION_FAILED, "Request validation failed");
+        problem.setProperties(Map.of("code", ErrorCode.VALIDATION_FAILED.name(), "errors", errors));
+        return problem;
+    }
+
+    private ProblemDetail problem(ErrorCode code, String detail) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(code.status(), detail);
+        problem.setProperty("code", code.name());
+        return problem;
+    }
+}
