@@ -1,0 +1,319 @@
+{
+  "info": {
+    "name": "Duck Store API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run top to bottom against an empty database."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "duckId",
+      "value": "1"
+    },
+    {
+      "key": "version",
+      "value": "0"
+    }
+  ],
+  "item": [
+    {
+      "name": "Warehouse",
+      "item": [
+        {
+          "name": "Add duck (201)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/ducks",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"color\": \"Red\",\n  \"size\": \"XLarge\",\n  \"price\": 10.0,\n  \"quantity\": 500\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const duck = pm.response.json();",
+                  "  pm.collectionVariables.set('duckId', duck.id);",
+                  "  pm.collectionVariables.set('version', duck.version);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add same duck again - merges (200)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/ducks",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"color\": \"Red\",\n  \"size\": \"XLarge\",\n  \"price\": 10,\n  \"quantity\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const duck = pm.response.json();",
+                  "  pm.collectionVariables.set('duckId', duck.id);",
+                  "  pm.collectionVariables.set('version', duck.version);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List, sorted by quantity",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/ducks?page=0&size=20&direction=asc",
+            "header": []
+          }
+        },
+        {
+          "name": "Edit price and quantity",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/v1/ducks/{{duckId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"price\": 10.00,\n  \"quantity\": 505,\n  \"version\": {{version}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const duck = pm.response.json();",
+                  "  pm.collectionVariables.set('duckId', duck.id);",
+                  "  pm.collectionVariables.set('version', duck.version);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Edit with old version (409)",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/v1/ducks/{{duckId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"price\": 11,\n  \"quantity\": 1,\n  \"version\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Invalid input (400)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/ducks",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"color\": \"Blue\",\n  \"size\": \"XLarge\",\n  \"price\": -1,\n  \"quantity\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Store",
+      "item": [
+        {
+          "name": "Price order - Air to India",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/store/orders/price",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"color\": \"Red\",\n  \"size\": \"XLarge\",\n  \"quantity\": 101,\n  \"destinationCountry\": \"India\",\n  \"shippingMode\": \"Air\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Price order - Sea to USA",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/store/orders/price",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"color\": \"Red\",\n  \"size\": \"XLarge\",\n  \"quantity\": 2,\n  \"destinationCountry\": \"USA\",\n  \"shippingMode\": \"Sea\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Price order - not in stock (404)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/store/orders/price",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"color\": \"Black\",\n  \"size\": \"XSmall\",\n  \"quantity\": 1,\n  \"destinationCountry\": \"Bolivia\",\n  \"shippingMode\": \"Land\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Add a second price for the same duck",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/ducks",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"color\": \"Red\",\n  \"size\": \"XLarge\",\n  \"price\": 12,\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Price order - ambiguous price (409)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/store/orders/price",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"color\": \"Red\",\n  \"size\": \"XLarge\",\n  \"quantity\": 1,\n  \"destinationCountry\": \"USA\",\n  \"shippingMode\": \"Land\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cleanup",
+      "item": [
+        {
+          "name": "Delete the first duck (204)",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/v1/ducks/{{duckId}}",
+            "header": []
+          }
+        }
+      ]
+    }
+  ]
+}
