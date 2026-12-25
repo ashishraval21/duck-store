@@ -84,7 +84,9 @@ class OrderPricingApiIT extends IntegrationTest {
             "{\"color\":\"Red\",\"size\":\"Large\",\"quantity\":1,\"destinationCountry\":\"  \",\"shippingMode\":\"Air\"}",
             "{\"color\":\"Red\",\"size\":\"Large\",\"quantity\":1,\"destinationCountry\":\"USA\",\"shippingMode\":\"Rail\"}",
             "{\"color\":\"Red\",\"size\":\"Large\",\"quantity\":1,\"destinationCountry\":\"USA\"}",
-            "{\"color\":\"Red\",\"size\":\"Large\",\"quantity\":1,\"destinationCountry\":\"USA\",\"shippingMode\":\"Air\",\"price\":1}"
+            "{\"color\":\"Red\",\"size\":\"Large\",\"quantity\":1,\"destinationCountry\":\"USA\",\"shippingMode\":\"Air\",\"price\":1}",
+            "{\"color\":\"Red\",\"size\":\"Large\",\"quantity\":1,\"destinationCountry\":91,\"shippingMode\":\"Air\"}",
+            "{\"color\":\"Red\",\"size\":\"Large\",\"quantity\":\"1\",\"destinationCountry\":\"USA\",\"shippingMode\":\"Air\"}"
     })
     void invalidOrdersAreRejected(String body) {
         assertThat(send("POST", "/api/v1/store/orders/price", body).status()).isEqualTo(400);

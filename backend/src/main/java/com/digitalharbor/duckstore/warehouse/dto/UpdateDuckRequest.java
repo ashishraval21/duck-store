@@ -19,4 +19,9 @@ public record UpdateDuckRequest(
         @NotNull @DecimalMin("0.01") @Digits(integer = 10, fraction = 2) BigDecimal price,
         @NotNull @Min(0) @Max(DuckLimits.MAX_QUANTITY) Integer quantity,
         @NotNull Long version) {
+
+    /** Normalises the price before it is validated. */
+    public UpdateDuckRequest {
+        price = DuckLimits.withoutExtraZeros(price);
+    }
 }

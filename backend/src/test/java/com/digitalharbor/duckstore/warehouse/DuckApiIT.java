@@ -119,7 +119,11 @@ class DuckApiIT extends IntegrationTest {
             "{\"color\":\"Red\",\"size\":\"Large\",\"price\":1.005,\"quantity\":1}",
             "{\"color\":\"Red\",\"size\":\"Large\",\"price\":1,\"quantity\":3000000000}",
             "{\"color\":\"Red\",\"size\":\"Large\",\"price\":1,\"quantity\":1,\"deleted\":true}",
-            "{}", "not json", ""
+            "{}", "not json", "",
+            "{\"color\":\"Red\",\"size\":\"Large\",\"price\":\"3.00\",\"quantity\":1}",
+            "{\"color\":\"Red\",\"size\":\"Large\",\"price\":1,\"quantity\":\"2\"}",
+            "{\"color\":\"Red\",\"size\":\"Large\",\"price\":1,\"quantity\":1} extra",
+            "{\"color\":\"Red\",\"size\":\"Large\",\"price\":3.001,\"quantity\":1}"
     })
     void invalidAddsAreRejectedWithAProblemDocument(String body) {
         Reply reply = send("POST", "/api/v1/ducks", body);
@@ -171,6 +175,16 @@ class DuckApiIT extends IntegrationTest {
     }
 
     @Test
+    void trailingZerosDoNotMakeAPriceTooPrecise() {
+        Reply first = add("Red", "Large", "3.000", 1);
+        Reply second = add("Red", "Large", "3", 1);
+
+        assertThat(first.status()).isEqualTo(201);
+        assertThat(second.status()).isEqualTo(200);
+        assertThat(second.body().get("price").decimalValue()).isEqualByComparingTo("3");
+    }
+
+    @Test
     void everyOperationDocumentsItsErrorsAsProblemDocuments() {
         JsonNode paths = send("GET", "/v3/api-docs", null).body().get("paths");
 
@@ -178,6 +192,7 @@ class DuckApiIT extends IntegrationTest {
             JsonNode responses = operation.get("responses");
             assertThat(responses.fieldNames()).toIterable().contains("400", "500", "503");
             assertThat(responses.has("415")).isEqualTo(operation.has("requestBody"));
+            assertThat(responses.has("413")).isEqualTo(operation.has("requestBody"));
             responses.fields().forEachRemaining(response -> {
                 if (response.getKey().charAt(0) >= '4') {
                     assertThat(response.getValue().get("content").fieldNames()).toIterable()

@@ -8,6 +8,8 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import java.sql.SQLException;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -63,9 +65,18 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     ResponseEntity<ProblemDetail> handleUnexpected(Exception ex) {
+        if (isDatabaseTimeout(ex)) {
+            return handleDatabaseUnavailable(ex);
+        }
         log.error("Unhandled error", ex);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(problem(ErrorCode.INTERNAL_ERROR, "An unexpected error occurred"));
+    }
+
+    /** PostgreSQL "lock_not_available" and "query_canceled", raised by the configured timeouts. */
+    private static boolean isDatabaseTimeout(Exception ex) {
+        return NestedExceptionUtils.getMostSpecificCause(ex) instanceof SQLException sql
+                && ("55P03".equals(sql.getSQLState()) || "57014".equals(sql.getSQLState()));
     }
 
     @Override
@@ -91,6 +102,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @Override
     protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        if (NestedExceptionUtils.getMostSpecificCause(ex) instanceof RequestTooLargeException) {
+            return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+                    .body(problem(ErrorCode.PAYLOAD_TOO_LARGE, "Request body is too large"));
+        }
         // The parser message names internal classes, so only the field path is taken from it.
         ProblemDetail problem = problem(ErrorCode.MALFORMED_REQUEST,
                 "Request body is not valid JSON, or has an unknown field or a value of the wrong type");

@@ -41,6 +41,7 @@ public class OpenApiConfig {
     private static void document(Operation operation) {
         addIfAbsent(operation, "400", "VALIDATION_FAILED, MALFORMED_REQUEST or BAD_REQUEST");
         if (operation.getRequestBody() != null) {
+            addIfAbsent(operation, "413", "PAYLOAD_TOO_LARGE");
             addIfAbsent(operation, "415", "UNSUPPORTED_MEDIA_TYPE");
         }
         addIfAbsent(operation, "500", "INTERNAL_ERROR");

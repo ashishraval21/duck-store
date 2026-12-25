@@ -16,20 +16,38 @@ export class ApiError extends Error {
   }
 }
 
+/** How long to wait for an answer before giving up. */
+export const REQUEST_TIMEOUT_MS = 15_000;
+
 export async function request<T>(
   url: string,
   init: RequestInit = {},
 ): Promise<{ status: number; data: T }> {
   let response: Response;
+  const abort = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    abort.abort();
+  }, REQUEST_TIMEOUT_MS);
+  const cancel = () => abort.abort();
+  init.signal?.addEventListener('abort', cancel);
   try {
     response = await fetch(url, {
       ...init,
+      signal: abort.signal,
       headers: { 'Content-Type': 'application/json', ...init.headers },
     });
   } catch (error) {
     // An aborted request is not a failure the user should hear about.
     if (init.signal?.aborted) throw error;
+    if (timedOut) {
+      throw new ApiError('The server took too long to answer. Try again.', 0, 'TIMEOUT');
+    }
     throw new ApiError('Cannot reach the server. Check your connection and try again.', 0, 'NETWORK');
+  } finally {
+    clearTimeout(timer);
+    init.signal?.removeEventListener('abort', cancel);
   }
 
   // 204 has no body; a proxy error page is not JSON.

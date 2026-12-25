@@ -9,6 +9,12 @@ spring:
     hikari:
       maximum-pool-size: ${DB_POOL_SIZE:10}
       connection-timeout: 5000
+      # No request may wait for ever on a slow statement or a held lock.
+      connection-init-sql: >-
+        SET statement_timeout = '${DB_STATEMENT_TIMEOUT:5s}'; SET lock_timeout = '${DB_LOCK_TIMEOUT:3s}'
+      data-source-properties:
+        # Last resort if the database stops answering on an open connection (seconds).
+        socketTimeout: 30
   jpa:
     open-in-view: false
     hibernate:
@@ -24,6 +30,7 @@ spring:
       fail-on-unknown-properties: true
       accept-float-as-int: false
       fail-on-numbers-for-enums: true
+      fail-on-trailing-tokens: true
     serialization:
       write-bigdecimal-as-plain: true
 
@@ -54,6 +61,8 @@ management:
           include: readinessState,db
 
 app:
+  # Valid requests are a few hundred bytes.
+  max-request-bytes: 16384
   cors:
     # Empty by default: the Vite dev server and nginx both proxy /api, so the browser stays same-origin.
     allowed-origins: ${CORS_ALLOWED_ORIGINS:}
