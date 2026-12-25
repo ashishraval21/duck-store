@@ -12,8 +12,11 @@ quantity. "Select, then insert or update" lets both requests see "no row" and bo
 2. Add is one statement: `INSERT … ON CONFLICT … DO UPDATE SET quantity = duck.quantity +
    excluded.quantity, version = duck.version + 1`. PostgreSQL resolves the conflict under a row lock,
    so it is correct at the default READ COMMITTED level with no retry loop.
-3. Update and delete use a `version` column. Because the upsert also increments it, an edit prepared
-   before a concurrent add is rejected instead of overwriting the added stock.
+3. Update and delete require the `version` the caller read. Because the upsert also increments it,
+   an edit or delete prepared before a concurrent add is rejected instead of discarding that stock.
+4. An add may carry an `Idempotency-Key`. The key is inserted in the same transaction as the stock;
+   its primary key makes a simultaneous duplicate wait and then receive the stored response.
+5. Statement and lock timeouts bound every wait; they are answered with `503`.
 
 ## Why not application locks
 `synchronized` or a `ReentrantLock` exists inside one JVM. With two instances, or anything else

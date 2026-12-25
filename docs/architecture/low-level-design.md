@@ -72,6 +72,13 @@ erDiagram
         boolean deleted
         bigint version
     }
+    IDEMPOTENCY_KEY {
+        varchar idempotency_key PK
+        char request_hash
+        boolean created
+        text response_body
+        timestamptz recorded_at
+    }
 ```
 
 ## Sequence: add a duck
@@ -105,6 +112,21 @@ sequenceDiagram
     A->>DB: commit
     Note over DB: B updates the committed row, quantity 2
     B->>DB: commit
+```
+
+## Sequence: retried add
+
+```mermaid
+sequenceDiagram
+    participant UI
+    participant API
+    participant DB as PostgreSQL
+    UI->>API: POST with Idempotency-Key k
+    API->>DB: claim k, upsert, store response, commit
+    Note over API,UI: response lost
+    UI->>API: POST with key k again
+    API->>DB: claim k (already taken), read stored response
+    API-->>UI: same status and body, stock unchanged
 ```
 
 ## Sequence: price an order

@@ -77,6 +77,8 @@ Open http://localhost:5173. The dev server proxies `/api` to `localhost:8080`; o
 | `DB_PASSWORD` | none, required | |
 | `DB_POOL_SIZE` | `10` | Connections per instance |
 | `SERVER_PORT` | `8080` | |
+| `DB_STATEMENT_TIMEOUT` | `5s` | Longest a statement may run |
+| `DB_LOCK_TIMEOUT` | `3s` | Longest to wait for a locked row |
 | `CORS_ALLOWED_ORIGINS` | empty | Comma-separated; only for a UI on another origin |
 
 ## Tests
@@ -119,11 +121,11 @@ flowchart LR
 | Package | Responsibility |
 |---------|----------------|
 | `warehouse.api` | What other modules may use: `Color`, `Size`, `DuckPriceCatalog` |
-| `warehouse.controller` / `service` / `repository` / `entity` / `dto` | Inventory |
+| `warehouse.controller` / `service` / `repository` / `entity` / `dto` | Inventory and idempotency keys |
 | `store.packaging` | Package by size, protection by shipping mode |
 | `store.pricing` | Price adjustments, shipping charges, rounding |
 | `store.service` / `controller` / `dto` / `domain` | Order pricing use case |
-| `common` | Error format, CORS, OpenAPI metadata |
+| `common` | Error format, request size limit, strict JSON, CORS, OpenAPI metadata |
 
 ```
 backend/    Spring Boot application      docs/      design, decisions, testing
@@ -141,7 +143,8 @@ Details: [high-level design](docs/architecture/high-level-design.md) ·
 
 ## Database
 
-One table, `duck(id, color, size, price NUMERIC(12,2), quantity INTEGER, deleted, version)`.
+Two tables, created by Flyway: `duck(id, color, size, price NUMERIC(12,2), quantity INTEGER, deleted, version)`
+and `idempotency_key(idempotency_key, request_hash, created, response_body, recorded_at)`.
 
 | Constraint or index | Purpose |
 |---------------------|---------|
@@ -165,9 +168,23 @@ PostgreSQL makes competing inserts wait on each other, so there is no gap betwee
 
 - **Edit** is optimistic: send back the `version` you read. Additions increment it too, so a stale
   form gets `409 STALE_VERSION` instead of erasing new stock.
-- **Delete** is one conditional `UPDATE`.
+- **Delete** is one conditional `UPDATE` that also needs the `version`, so stock the caller never
+  saw cannot disappear.
 - Each service method is one transaction at READ COMMITTED; any failure rolls it back.
-- `POST /ducks` is **not idempotent**: a client that retries after a timeout may add stock twice.
+- A statement that waits too long for a lock is cancelled and answered with `503`.
+
+### Retrying an add safely
+
+Send an `Idempotency-Key` header (1 to 100 visible ASCII characters, unique per intended add):
+
+```bash
+curl -i localhost:8080/api/v1/ducks -H 'Content-Type: application/json' -H 'Idempotency-Key: 7f9c2ba4e88f827d' -d '{"color":"Red","size":"XLarge","price":10,"quantity":500}'
+```
+
+A repeat with the same key and request gets the first response (same status and body) and adds
+nothing, also when both arrive at once. The same key with a different request gets
+`422 IDEMPOTENCY_KEY_REUSED`. A failed request does not use up its key. The header is optional:
+**without it, a repeat adds again**. The UI sends one with every add. Keys are kept for ever.
 
 More in [ADR-002](docs/decisions/ADR-002-concurrency-strategy.md).
 
@@ -176,15 +193,18 @@ More in [ADR-002](docs/decisions/ADR-002-concurrency-strategy.md).
 | Method | Path | Success | Errors |
 |--------|------|---------|--------|
 | GET | `/api/v1/ducks?page=0&size=20&direction=asc` | 200 | 400 |
-| POST | `/api/v1/ducks` | 201 created, 200 merged | 400, 409 `QUANTITY_LIMIT_EXCEEDED` |
+| POST | `/api/v1/ducks` | 201 created, 200 merged | 400, 409 `QUANTITY_LIMIT_EXCEEDED`, 422 `IDEMPOTENCY_KEY_REUSED` |
 | PUT | `/api/v1/ducks/{id}` | 200 | 400, 404, 409 `STALE_VERSION` / `DUPLICATE_DUCK` |
-| DELETE | `/api/v1/ducks/{id}` | 204 | 404 |
+| DELETE | `/api/v1/ducks/{id}?version=0` | 204 | 400, 404, 409 `STALE_VERSION` |
 | POST | `/api/v1/store/orders/price` | 200 | 400, 404 `PRICE_NOT_FOUND`, 409 `AMBIGUOUS_PRICE` |
 
 `size` is 1 to 100. Colors, sizes and shipping modes are case-insensitive on input. Unknown JSON
-fields are rejected. A [Postman collection](postman/duck-store-api.postman_collection.json) walks
-through every endpoint; import it and run it top to bottom on an empty database. Any endpoint returns
-`503 SERVICE_UNAVAILABLE` while the database is unreachable.
+fields are rejected, and so are numbers sent as text, a numeric country and text after the JSON.
+A [Postman collection](postman/duck-store-api.postman_collection.json) walks
+through every endpoint; import it and run it top to bottom on an empty database.
+
+Any endpoint can also answer `413` (body over 16 KB), `415` (not JSON), `500` (unexpected) and
+`503 SERVICE_UNAVAILABLE` (database unreachable or too slow; safe to retry reads, and keyed adds).
 
 ### Add and edit
 
@@ -286,8 +306,16 @@ The full list with reasons is in the [requirements analysis](docs/requirements-a
 
 ## Security
 
-Input is validated and bound as parameters; errors carry no internals; no secrets are committed;
-compose publishes ports on localhost only; CORS is closed by default.
+Input is validated and bound as parameters; request bodies are capped; errors carry no internals; no
+secrets are committed; both application containers run as non-root users; nginx sends a content
+security policy and related headers; compose publishes ports on localhost only; CORS is closed by
+default.
+
+Dependencies: `pom.xml` overrides several libraries with security patch releases. An
+[OSV](https://osv.dev) check on 26 December 2026 still listed 8 advisory entries against Spring
+Framework 6.2.19 and Spring Boot 3.5.16. They name features this application does not use
+(server-sent events, XSLT views, Jetty, request-matcher security, form binding of lists), judged
+from their titles; clearing them needs Spring Boot 4.
 
 **There is no authentication**, because the exercise does not ask for it. Anyone who can reach the
 API can change inventory, so do not expose it to a network as is. In production also disable
@@ -303,9 +331,8 @@ deployment; a proposed production setup is in
 
 ## Known limitations and next steps
 
-- Retried adds double-count (next: an `Idempotency-Key` header).
+- An add retried without an `Idempotency-Key` counts twice; stored keys are never purged.
 - No authentication, authorisation or audit trail.
-- Deleting a duck while stock is being added to it can delete that stock with it.
 - Percentage rates are constants; changing one needs a deployment.
 - The UI ships as one JavaScript file of about 600 kB (185 kB gzipped).
 - Spring Boot 3.5 is past its open-source support window; move to 4.x before real use.

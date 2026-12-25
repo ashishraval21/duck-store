@@ -4,7 +4,7 @@
 
 ## Decision
 - `PackagingPolicy` maps size to package type: a fixed table, so an `EnumMap`, not a class per size.
-- `ProtectionStrategy` and `ShippingChargeStrategy` have one implementation per shipping mode,
+- `ProtectionStrategy` and `ShippingCharge` have one implementation per shipping mode,
   looked up in a registry that fails at start-up if a mode is missing or registered twice.
 - `PriceAdjustment` implementations (quantity discount, packaging, destination) each return at most
   one signed line computed from the base cost. `PricingEngine` runs them in order.

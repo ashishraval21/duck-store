@@ -11,7 +11,8 @@ flowchart LR
     db --- vol[[db-data volume]]
 ```
 
-Health checks order the start-up: database, then API, then UI. Configuration and the password come
+Health checks order the start-up: database, then API, then UI. Services restart unless stopped, and
+nginx and the API run as non-root users. Configuration and the password come
 from environment variables (`.env`, not committed).
 
 ## Proposed for production (not built or tested)

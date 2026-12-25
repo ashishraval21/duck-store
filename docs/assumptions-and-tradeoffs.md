@@ -1,6 +1,6 @@
 # Assumptions and trade-offs
 
-Behavioural assumptions (A1–A16) are in the [requirements analysis](requirements-analysis.md).
+Behavioural assumptions (A1–A19) are in the [requirements analysis](requirements-analysis.md).
 
 ## Operating assumptions
 
@@ -14,7 +14,9 @@ Behavioural assumptions (A1–A16) are in the [requirements analysis](requiremen
 |--------|--------|----------|
 | Native `ON CONFLICT` SQL | Merge rule is atomic, no retry code | Tied to PostgreSQL |
 | Required `version` on edit | No lost updates | Clients must send it back |
-| Delete without `version` | Delete always works | It can remove stock added a moment earlier |
+| Required `version` on delete | No unseen stock is deleted | A plain `DELETE` is refused |
+| Optional `Idempotency-Key` | Safe retries, old clients still work | Unkeyed retries double-count; keys accumulate |
+| 5 s statement and 3 s lock timeouts | No request waits for ever | A very contended duck can answer `503` |
 | `409` on several prices | No silent mis-charging | Such a duck cannot be quoted until resolved |
 | Exact total plus `ROUNDING` line | Correct to the cent and reconciles | Occasional extra line |
 | Rates in code | Simple, reviewed, tested | Changing a rate needs a release |

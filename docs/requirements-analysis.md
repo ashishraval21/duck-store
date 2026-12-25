@@ -49,11 +49,14 @@ Source of truth: *Digital Harbor — Duck Store Coding Exercise, v2 (August 2026
 | A14 | Re-adding a deleted duck | A new record is created | Deleted rows are history and are not revived |
 | A15 | Deleting twice | Second call returns `404` | A deleted duck does not exist for the API |
 | A16 | Default sort direction | Ascending; the UI can reverse it | Puts low stock first |
+| A17 | Delete of a duck that changed since it was listed | `409 STALE_VERSION`; `version` is required | Nobody should delete stock they have not seen |
+| A18 | A retried add | Optional `Idempotency-Key`; without it each request adds | Safe retries without breaking plain clients |
+| A19 | `3.000` as a price | Accepted as `3` | Trailing zeros add no precision |
 
 ## Edge cases
 
 Quantity 100/101 and 1000/1001; `10` and `10.00` being the same price; add racing delete; add racing
-edit; quantity overflow; `1.5` as a quantity; a number where an enum name is expected; unknown JSON
+edit; delete racing edit; repeated and simultaneous keyed adds; quantity overflow; `1.5` as a quantity; a number where an enum name is expected; unknown JSON
 fields such as `color` in an update.
 
 ## Technical risks
@@ -62,7 +65,7 @@ fields such as `color` in an update.
 |------|------------|
 | Check-then-insert race | Partial unique index + `INSERT … ON CONFLICT` |
 | Stale edit overwriting a concurrent add | Upsert increments `version` |
-| Retried `POST` counts stock twice | Documented limitation (no idempotency key) |
+| Retried `POST` counts stock twice | Optional `Idempotency-Key`, stored with the stock |
 | Spring Boot 3.5 open-source support has ended | Stay on the requested 3.x line; upgrade to 4.x is listed as future work |
 
 ## Out of scope

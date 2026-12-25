@@ -1,18 +1,18 @@
 # Test report
 
-Run on 25 December 2026 on macOS with Docker 29.4. The backend ran directly on the host with
+Run on 26 December 2026 on macOS with Docker 29.4. The backend ran directly on the host with
 Amazon Corretto 21; the frontend on Node 26.
 
 | Suite | Tests | Failed |
 |-------|-------|--------|
 | Backend unit | 68 | 0 |
-| Backend integration and concurrency (PostgreSQL 17) | 60 | 0 |
-| Frontend (Vitest, React Testing Library) | 12 | 0 |
+| Backend integration and concurrency (PostgreSQL 17) | 115 | 0 |
+| Frontend (Vitest, React Testing Library) | 15 | 0 |
 
 | Coverage | Lines | Branches |
 |----------|-------|----------|
-| Backend (JaCoCo, unit + integration) | 96.1% | 78.8% |
-| Frontend (V8) | 94% | 85% |
+| Backend (JaCoCo, unit + integration) | 94.4% | 79.2% |
+| Frontend (V8) | 95% | 88% |
 
 ## Critical scenarios
 
@@ -22,10 +22,12 @@ Amazon Corretto 21; the frontend on Node 26.
 | It holds across application instances | Two Spring contexts against one database |
 | The second writer waits for the first | Two hand-driven JDBC transactions, commit and rollback |
 | An edit never erases concurrent stock | Edit racing 20 adds, repeated 5 times |
-| Add racing delete leaves at most one active record and loses no row | Repeated 5 times |
+| A delete never removes unseen stock | Delete racing 20 adds (5 times) and racing an edit (10 times) |
+| A retried or simultaneous keyed add counts once | `IdempotencyIT`: 20 at once, repeated 5 times |
+| No request is unbounded | `RequestLimitsIT`: body size (also chunked), held lock, killed connection |
 | Pricing is exact | Hand-worked cases, plus 5,000 random orders compared with an independent restatement of the formula |
 | Boundaries | 99/100/101 and 1000/1001 units, all packages, destinations and modes, full protection matrix |
-| Bad input is rejected and changes nothing | Malformed, mistyped, out-of-range, unknown-field and repeated-key requests |
+| Bad input is rejected and changes nothing | Malformed, mistyped, out-of-range, unknown-field, repeated-key, wrong-type and trailing-text requests |
 | Module boundaries | `ArchitectureTest` |
 
 ## Do the concurrency tests detect the bug?
@@ -36,16 +38,22 @@ different-price, two-instance and add/delete tests failed too.
 
 ## Manual checks
 
-Run on 24 December:
+Run on 26 December, from a fresh clone of the compose stack:
+
+- Upgrade of an existing database from the previous commit: data kept, migration V2 applied.
+- Database stopped: `503`, readiness `503`, liveness `200`, recovery after restart.
+- A delete of a duck changed behind the open dialog is refused in the browser; no policy violations.
+
+Run on 24 December, before these changes:
 
 - Compose start from a fresh clone; the manual path with `./mvnw` and the Vite dev server.
 - The Postman collection's requests replayed by script (not imported into Postman itself).
 - Add, edit and delete clicked through in a browser; table checked at 375 px width.
 - 100 parallel `curl` adds against the running stack: one record, 300 units.
-- Database stopped: `503`, readiness down, liveness up, recovery after restart.
 
 ## Not covered
 
 - The GitHub Actions workflow has never run.
 - No automated browser end-to-end test; UI tests replace `fetch`.
-- No load, soak or security scan of the Java dependencies. `npm audit` reported no vulnerabilities.
+- No load or soak test, and no container image scan. `npm audit` reported no vulnerabilities; an OSV
+  check of 86 Java runtime dependencies listed 8 advisory entries, all Spring (see the README).
