@@ -1,12 +1,12 @@
 # Test report
 
-Run on 24 December 2026 on macOS (arm64) with Docker 29.4. The backend ran on Java 21 inside
-`maven:3.9-eclipse-temurin-21` from a fresh clone; the frontend on Node 26.
+Run on 25 December 2026 on macOS with Docker 29.4. The backend ran directly on the host with
+Amazon Corretto 21; the frontend on Node 26.
 
 | Suite | Tests | Failed |
 |-------|-------|--------|
 | Backend unit | 68 | 0 |
-| Backend integration and concurrency (PostgreSQL 17) | 57 | 0 |
+| Backend integration and concurrency (PostgreSQL 17) | 59 | 0 |
 | Frontend (Vitest, React Testing Library) | 12 | 0 |
 
 | Coverage | Lines | Branches |
@@ -25,7 +25,7 @@ Run on 24 December 2026 on macOS (arm64) with Docker 29.4. The backend ran on Ja
 | Add racing delete leaves at most one active record and loses no row | Repeated 5 times |
 | Pricing is exact | Hand-worked cases, plus 5,000 random orders compared with an independent restatement of the formula |
 | Boundaries | 99/100/101 and 1000/1001 units, all packages, destinations and modes, full protection matrix |
-| Bad input is rejected and changes nothing | Malformed, mistyped, out-of-range and unknown-field requests |
+| Bad input is rejected and changes nothing | Malformed, mistyped, out-of-range, unknown-field and repeated-key requests |
 | Module boundaries | `ArchitectureTest` |
 
 ## Do the concurrency tests detect the bug?
@@ -36,6 +36,8 @@ different-price, two-instance and add/delete tests failed too.
 
 ## Manual checks
 
+Run on 24 December:
+
 - Compose start from a fresh clone; the manual path with `./mvnw` and the Vite dev server.
 - The Postman collection's requests replayed by script (not imported into Postman itself).
 - Add, edit and delete clicked through in a browser; table checked at 375 px width.
@@ -45,6 +47,5 @@ different-price, two-instance and add/delete tests failed too.
 ## Not covered
 
 - The GitHub Actions workflow has never run.
-- The backend was not built with a JDK installed directly on the host.
 - No automated browser end-to-end test; UI tests replace `fetch`.
 - No load, soak or security scan of the Java dependencies. `npm audit` reported no vulnerabilities.

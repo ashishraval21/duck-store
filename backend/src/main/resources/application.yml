@@ -15,6 +15,9 @@ spring:
       # Flyway owns the schema; Hibernate only checks that the mapping matches it.
       ddl-auto: validate
   jackson:
+    parser:
+      # A repeated key is ambiguous; refuse it instead of picking one of the values.
+      strict-duplicate-detection: true
     deserialization:
       # Strict input: an update containing "color" fails loudly instead of being ignored,
       # 1.5 is not truncated to 1, and 0 is not read as the first enum constant.

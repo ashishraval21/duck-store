@@ -129,6 +129,20 @@ class DuckApiIT extends IntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM duck", Integer.class)).isZero();
     }
 
+    /** A repeated key is ambiguous, wherever it sits in the body: before or after the last required field. */
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "{\"color\":\"Red\",\"size\":\"Large\",\"price\":1,\"quantity\":1,\"quantity\":50}",
+            "{\"color\":\"Red\",\"size\":\"Large\",\"price\":1,\"price\":2,\"quantity\":1}"
+    })
+    void aRepeatedJsonKeyIsRejectedAndStoresNothing(String body) {
+        Reply reply = send("POST", "/api/v1/ducks", body);
+
+        assertThat(reply.status()).isEqualTo(400);
+        assertThat(reply.body().get("code").asText()).isEqualTo("MALFORMED_REQUEST");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM duck", Integer.class)).isZero();
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"page=-1", "size=0", "size=101", "direction=sideways", "page=abc"})
     void invalidListParametersAreRejected(String query) {
