@@ -10,7 +10,7 @@ A self-assessment against the scorecard. It is not an independent review.
 | Judgement | Ambiguity table, four ADRs | Price conflicts block quoting until someone acts |
 | Pattern fit | Strategies for protection, shipping and adjustments; a plain table for packaging | Small strategy classes are more files than a `switch` |
 | Resilience | Validation, database constraints, RFC 7807, 503 on outage | No retry, rate limit or statement timeout |
-| Testing | 139 tests, see the test report | No browser end-to-end or load test |
+| Testing | 140 tests, see the test report | No browser end-to-end or load test |
 | Documentation | README checked against a fresh clone; diagrams parsed | JavaDoc is selective on getters and framework overrides |
 | Git hygiene | Incremental conventional commits | All written in one working session, so timestamps are close together |
 | Scope | Only the listed features | Actuator health and pagination are small additions |

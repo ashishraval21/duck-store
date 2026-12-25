@@ -61,6 +61,7 @@ public class DuckController {
     @Operation(summary = "Add stock, merging with an existing duck of the same color, size and price")
     @ApiResponse(responseCode = "201", description = "A new duck was created")
     @ApiResponse(responseCode = "200", description = "Quantity was added to an existing duck")
+    @ApiResponse(responseCode = "409", description = "QUANTITY_LIMIT_EXCEEDED")
     public ResponseEntity<DuckResponse> add(@Valid @RequestBody AddDuckRequest request) {
         DuckService.AddResult result = ducks.add(request);
         return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK).body(result.duck());

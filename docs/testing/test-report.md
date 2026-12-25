@@ -6,12 +6,12 @@ Amazon Corretto 21; the frontend on Node 26.
 | Suite | Tests | Failed |
 |-------|-------|--------|
 | Backend unit | 68 | 0 |
-| Backend integration and concurrency (PostgreSQL 17) | 59 | 0 |
+| Backend integration and concurrency (PostgreSQL 17) | 60 | 0 |
 | Frontend (Vitest, React Testing Library) | 12 | 0 |
 
 | Coverage | Lines | Branches |
 |----------|-------|----------|
-| Backend (JaCoCo, unit + integration) | 95.8% | 77.1% |
+| Backend (JaCoCo, unit + integration) | 96.1% | 78.8% |
 | Frontend (V8) | 94% | 85% |
 
 ## Critical scenarios

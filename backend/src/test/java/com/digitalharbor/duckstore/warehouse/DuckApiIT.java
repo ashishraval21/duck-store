@@ -3,6 +3,7 @@ package com.digitalharbor.duckstore.warehouse;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.digitalharbor.duckstore.support.IntegrationTest;
+import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -147,6 +148,24 @@ class DuckApiIT extends IntegrationTest {
     @ValueSource(strings = {"page=-1", "size=0", "size=101", "direction=sideways", "page=abc"})
     void invalidListParametersAreRejected(String query) {
         assertThat(send("GET", "/api/v1/ducks?" + query, null).status()).isEqualTo(400);
+    }
+
+    @Test
+    void everyOperationDocumentsItsErrorsAsProblemDocuments() {
+        JsonNode paths = send("GET", "/v3/api-docs", null).body().get("paths");
+
+        paths.forEach(path -> path.forEach(operation -> {
+            JsonNode responses = operation.get("responses");
+            assertThat(responses.fieldNames()).toIterable().contains("400", "500", "503");
+            assertThat(responses.has("415")).isEqualTo(operation.has("requestBody"));
+            responses.fields().forEachRemaining(response -> {
+                if (response.getKey().charAt(0) >= '4') {
+                    assertThat(response.getValue().get("content").fieldNames()).toIterable()
+                            .containsExactly("application/problem+json");
+                }
+            });
+        }));
+        assertThat(paths.get("/api/v1/ducks").get("post").get("responses").has("409")).isTrue();
     }
 
     @Test
