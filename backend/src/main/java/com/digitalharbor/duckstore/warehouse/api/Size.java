@@ -1,8 +1,8 @@
 package com.digitalharbor.duckstore.warehouse.api;
 
+import com.digitalharbor.duckstore.common.Labels;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
-import java.util.Arrays;
 
 /** Duck sizes. JSON uses the labels of the exercise ({@code "XLarge"}); input is case-insensitive. */
 public enum Size {
@@ -16,10 +16,7 @@ public enum Size {
 
     @JsonCreator
     static Size fromLabel(String value) {
-        return Arrays.stream(values())
-                .filter(s -> s.label.equalsIgnoreCase(value))
-                .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Unknown size"));
+        return Labels.parse(values(), value, "size");
     }
 
     /**

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.digitalharbor.duckstore.support.IntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /** The pricing endpoint end to end: warehouse data in, JSON quote out. */
@@ -90,6 +91,49 @@ class OrderPricingApiIT extends IntegrationTest {
     })
     void invalidOrdersAreRejected(String body) {
         assertThat(send("POST", "/api/v1/store/orders/price", body).status()).isEqualTo(400);
+    }
+
+    /** Every size with every shipping mode: package, protection and total, as the exercise lists them. */
+    @ParameterizedTest
+    @CsvSource({
+            // size, mode, package, protections, total for 10 units at 10 to the USA
+            "XLarge, Land, Wood,      PolystyreneBalls,                    223.00",
+            "XLarge, Air,  Wood,      PolystyreneBalls,                    423.00",
+            "XLarge, Sea,  Wood,      MoistureAbsorbingBeads+BubbleWrapBags, 523.00",
+            "Large,  Land, Wood,      PolystyreneBalls,                    223.00",
+            "Large,  Air,  Wood,      PolystyreneBalls,                    423.00",
+            "Large,  Sea,  Wood,      MoistureAbsorbingBeads+BubbleWrapBags, 523.00",
+            "Medium, Land, Cardboard, PolystyreneBalls,                    217.00",
+            "Medium, Air,  Cardboard, PolystyreneBalls,                    417.00",
+            "Medium, Sea,  Cardboard, MoistureAbsorbingBeads+BubbleWrapBags, 517.00",
+            "Small,  Land, Plastic,   PolystyreneBalls,                    228.00",
+            "Small,  Air,  Plastic,   BubbleWrapBags,                      428.00",
+            "Small,  Sea,  Plastic,   MoistureAbsorbingBeads+BubbleWrapBags, 528.00",
+            "XSmall, Land, Plastic,   PolystyreneBalls,                    228.00",
+            "XSmall, Air,  Plastic,   BubbleWrapBags,                      428.00",
+            "XSmall, Sea,  Plastic,   MoistureAbsorbingBeads+BubbleWrapBags, 528.00"
+    })
+    void everySizeAndShippingModeThroughTheApi(String size, String mode, String pack, String protections,
+            String total) {
+        add("Red", size, "10", 1);
+
+        Reply reply = price("Red", size, 10, "USA", mode);
+
+        assertThat(reply.body().get("packageType").asText()).isEqualTo(pack);
+        assertThat(reply.body().get("protectionTypes")).extracting(node -> node.asText())
+                .containsExactly(protections.split("\\+"));
+        assertThat(reply.body().get("total").decimalValue()).isEqualByComparingTo(total);
+    }
+
+    /** Both thresholds end to end: 100/101 for the discount, 1000/1001 for the air charge. */
+    @ParameterizedTest
+    @CsvSource({"100, 4230.00", "101, 4070.30", "1000, 40300.00", "1001, 35835.80"})
+    void quantityThresholdsThroughTheApi(int quantity, String total) {
+        add("Red", "Large", "10", 1);
+
+        Reply reply = price("Red", "Large", quantity, "USA", "Air");
+
+        assertThat(reply.body().get("total").decimalValue()).isEqualByComparingTo(total);
     }
 
     @Test

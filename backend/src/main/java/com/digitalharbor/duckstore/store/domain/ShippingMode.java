@@ -1,8 +1,8 @@
 package com.digitalharbor.duckstore.store.domain;
 
+import com.digitalharbor.duckstore.common.Labels;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
-import java.util.Arrays;
 
 /** Shipping mode of an order. */
 public enum ShippingMode {
@@ -16,10 +16,7 @@ public enum ShippingMode {
 
     @JsonCreator
     static ShippingMode fromLabel(String value) {
-        return Arrays.stream(values())
-                .filter(m -> m.label.equalsIgnoreCase(value))
-                .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Unknown shipping mode"));
+        return Labels.parse(values(), value, "shipping mode");
     }
 
     /**

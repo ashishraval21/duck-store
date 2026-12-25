@@ -1,8 +1,8 @@
 package com.digitalharbor.duckstore.warehouse.api;
 
+import com.digitalharbor.duckstore.common.Labels;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
-import java.util.Arrays;
 
 /** Duck colors. JSON uses the labels of the exercise ({@code "Red"}); input is case-insensitive. */
 public enum Color {
@@ -16,10 +16,7 @@ public enum Color {
 
     @JsonCreator
     static Color fromLabel(String value) {
-        return Arrays.stream(values())
-                .filter(c -> c.label.equalsIgnoreCase(value))
-                .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Unknown color"));
+        return Labels.parse(values(), value, "color");
     }
 
     /**

@@ -8,16 +8,19 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
 /**
  * Persistence of ducks. Every read excludes logically deleted rows. All values reach SQL as bound
- * parameters.
+ * parameters. The interface inherits no methods, so none of them can physically remove a row.
  */
-public interface DuckRepository extends JpaRepository<Duck, Long> {
+public interface DuckRepository extends Repository<Duck, Long> {
+
+    /** Writes pending changes now, so that conflicts surface in the caller. */
+    void flush();
 
     /**
      * Inserts a duck, or adds the quantity to the active duck with the same color, size and price.
