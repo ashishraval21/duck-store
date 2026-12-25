@@ -13,6 +13,10 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Duration;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
 /** Size and time limits: nothing may be arbitrarily large or wait for ever. */
@@ -65,5 +69,32 @@ class RequestLimitsIT extends IntegrationTest {
             holder.rollback();
         }
         assertThat(jdbc.queryForObject("SELECT quantity FROM duck", Integer.class)).isEqualTo(1);
+    }
+
+    /** A connection can die under a request before the pool notices; that is an outage, not a bug. */
+    @Test
+    void aConnectionKilledInMidRequestIsReportedAs503() throws Exception {
+        add("Red", "Large", "10", 1);
+        ExecutorService caller = Executors.newSingleThreadExecutor();
+        try (Connection holder = DriverManager.getConnection(
+                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+                Statement statement = holder.createStatement()) {
+            holder.setAutoCommit(false);
+            statement.execute("UPDATE duck SET quantity = quantity");
+            Future<Reply> blocked = caller.submit(() -> add("Red", "Large", "10", 1));
+
+            String killWaiter = "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity "
+                    + "WHERE wait_event_type = 'Lock'";
+            long deadline = System.nanoTime() + Duration.ofSeconds(2).toNanos();
+            while (jdbc.queryForObject(killWaiter, Integer.class) == 0) {
+                assertThat(System.nanoTime()).isLessThan(deadline);
+                Thread.sleep(20);
+            }
+
+            assertThat(blocked.get(10, TimeUnit.SECONDS).status()).isEqualTo(503);
+            holder.rollback();
+        } finally {
+            caller.shutdownNow();
+        }
     }
 }

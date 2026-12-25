@@ -9,6 +9,7 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.sql.SQLException;
+import org.hibernate.TransactionException;
 import org.springframework.core.NestedExceptionUtils;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpHeaders;
@@ -65,7 +66,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     ResponseEntity<ProblemDetail> handleUnexpected(Exception ex) {
-        if (isDatabaseTimeout(ex)) {
+        if (isTransientDatabaseFailure(ex)) {
             return handleDatabaseUnavailable(ex);
         }
         log.error("Unhandled error", ex);
@@ -73,10 +74,24 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 .body(problem(ErrorCode.INTERNAL_ERROR, "An unexpected error occurred"));
     }
 
-    /** PostgreSQL "lock_not_available" and "query_canceled", raised by the configured timeouts. */
-    private static boolean isDatabaseTimeout(Exception ex) {
-        return NestedExceptionUtils.getMostSpecificCause(ex) instanceof SQLException sql
-                && ("55P03".equals(sql.getSQLState()) || "57014".equals(sql.getSQLState()));
+    /**
+     * Failures that a later retry may not meet: the configured timeouts (lock_not_available,
+     * query_canceled), and a connection lost or shut down under a running request (class 08 and
+     * the 57P operator-intervention codes). When the connection is gone, the rollback fails too and
+     * hides the original error; that failed rollback is then the evidence.
+     */
+    private static boolean isTransientDatabaseFailure(Exception ex) {
+        if (!(NestedExceptionUtils.getMostSpecificCause(ex) instanceof SQLException sql)) {
+            return false;
+        }
+        if (ex.getCause() instanceof TransactionException) {
+            return true;
+        }
+        if (sql.getSQLState() == null) {
+            return false;
+        }
+        String state = sql.getSQLState();
+        return state.startsWith("08") || state.startsWith("57P") || state.equals("55P03") || state.equals("57014");
     }
 
     @Override
