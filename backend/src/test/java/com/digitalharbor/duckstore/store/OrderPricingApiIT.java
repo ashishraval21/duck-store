@@ -45,7 +45,7 @@ class OrderPricingApiIT extends IntegrationTest {
     @Test
     void deletedAndSoldOutDucksDoNotCountAsPrices() {
         long deleted = add("Red", "Large", "99", 5).body().get("id").asLong();
-        send("DELETE", "/api/v1/ducks/" + deleted, null);
+        send("DELETE", "/api/v1/ducks/" + deleted + "?version=0", null);
         long soldOut = add("Red", "Large", "50", 5).body().get("id").asLong();
         send("PUT", "/api/v1/ducks/" + soldOut, updateJson("50", 0, 0));
 

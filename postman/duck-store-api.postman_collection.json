@@ -309,7 +309,7 @@
           "name": "Delete the first duck (204)",
           "request": {
             "method": "DELETE",
-            "url": "{{baseUrl}}/api/v1/ducks/{{duckId}}",
+            "url": "{{baseUrl}}/api/v1/ducks/{{duckId}}?version={{version}}",
             "header": []
           }
         }

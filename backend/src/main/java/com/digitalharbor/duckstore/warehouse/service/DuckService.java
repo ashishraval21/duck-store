@@ -128,13 +128,15 @@ public class DuckService {
     /**
      * Logically deletes a duck. The row stays in the database.
      *
-     * @param id duck id
-     * @throws BusinessException {@code DUCK_NOT_FOUND} if there is no active duck with this id
+     * @param id      duck id
+     * @param version version the caller last read
+     * @throws BusinessException {@code DUCK_NOT_FOUND} if there is no active duck with this id;
+     *                           {@code STALE_VERSION} if it changed since it was read
      */
     @Transactional
-    public void delete(Long id) {
-        if (ducks.softDelete(id) == 0) {
-            throw notFound(id);
+    public void delete(Long id, long version) {
+        if (ducks.softDelete(id, version) == 0) {
+            throw ducks.findByIdAndDeletedFalse(id).isPresent() ? stale() : notFound(id);
         }
         log.info("Duck {} deleted", id);
     }

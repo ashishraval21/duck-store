@@ -172,18 +172,41 @@ class ConcurrencyIT extends IntegrationTest {
         }
     }
 
+    /** The delete wins only if no add committed first; either way every accepted unit survives. */
     @RepeatedTest(5)
-    void addsRacingWithADeleteLeaveAtMostOneActiveRecord() throws Exception {
+    void addsRacingWithADeleteNeverDeleteUnseenStock() throws Exception {
         long id = add("Yellow", "XSmall", "1", 1).body().get("id").asLong();
 
         List<Reply> replies = simultaneously(21, i -> i == 10
-                ? send("DELETE", "/api/v1/ducks/" + id, null)
+                ? send("DELETE", "/api/v1/ducks/" + id + "?version=0", null)
                 : add("Yellow", "XSmall", "1", 1));
 
-        assertThat(replies.get(10).status()).isEqualTo(204);
-        assertThat(count("SELECT count(*) FROM duck WHERE NOT deleted")).isLessThanOrEqualTo(1);
-        // every accepted unit is on the deleted record or on the new one
+        boolean deleteWon = replies.get(10).status() == 204;
+        assertThat(replies.get(10).status()).isIn(204, 409);
+        assertThat(count("SELECT count(*) FROM duck WHERE NOT deleted")).isEqualTo(1);
         assertThat(count("SELECT sum(quantity) FROM duck")).isEqualTo(21);
+        // a delete that won removed only the single unit it had seen
+        assertThat(count("SELECT coalesce(sum(quantity), 0) FROM duck WHERE deleted")).isEqualTo(deleteWon ? 1 : 0);
+    }
+
+    @RepeatedTest(10)
+    void aDeleteRacingAnEditOfTheSameVersionLetsExactlyOneWin() throws Exception {
+        long id = add("Red", "Large", "10", 5).body().get("id").asLong();
+
+        List<Reply> replies = simultaneously(2, i -> i == 0
+                ? send("DELETE", "/api/v1/ducks/" + id + "?version=0", null)
+                : send("PUT", "/api/v1/ducks/" + id, updateJson("10", 50, 0)));
+
+        int delete = replies.get(0).status();
+        int edit = replies.get(1).status();
+        if (delete == 204) {
+            assertThat(edit).isIn(404, 409);
+            assertThat(count("SELECT quantity FROM duck WHERE deleted")).isEqualTo(5);
+        } else {
+            assertThat(delete).isEqualTo(409);
+            assertThat(edit).isEqualTo(200);
+            assertThat(count("SELECT quantity FROM duck WHERE NOT deleted")).isEqualTo(50);
+        }
     }
 
     private static Connection connect() throws SQLException {

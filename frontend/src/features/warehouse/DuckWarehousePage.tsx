@@ -71,7 +71,7 @@ export function DuckWarehousePage() {
   const remove = async () => {
     if (!deleting) return;
     try {
-      await deleteDuck(deleting.id);
+      await deleteDuck(deleting.id, deleting.version);
       setNotice({ severity: 'success', message: `Duck ${deleting.id} deleted` });
     } catch (failure) {
       setNotice({ severity: 'error', message: (failure as Error).message });

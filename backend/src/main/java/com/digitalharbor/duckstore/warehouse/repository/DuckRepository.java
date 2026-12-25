@@ -57,15 +57,16 @@ public interface DuckRepository extends JpaRepository<Duck, Long> {
     Optional<Duck> findByIdAndDeletedFalse(Long id);
 
     /**
-     * Logically deletes an active duck in a single statement, so it needs no version check and
-     * cannot resurrect or double-delete a row.
+     * Logically deletes an active duck, if it is still at the version the caller read. One statement,
+     * so an addition cannot slip in between the check and the delete.
      *
-     * @param id duck id
-     * @return 1 if the duck was deleted, 0 if there was no active duck with this id
+     * @param id      duck id
+     * @param version version the caller last read
+     * @return 1 if the duck was deleted, 0 if it is missing, deleted or has changed
      */
     @Modifying
-    @Query("update Duck d set d.deleted = true, d.version = d.version + 1 where d.id = :id and d.deleted = false")
-    int softDelete(@Param("id") Long id);
+    @Query("update Duck d set d.deleted = true, d.version = d.version + 1 where d.id = :id and d.version = :version and d.deleted = false")
+    int softDelete(@Param("id") Long id, @Param("version") long version);
 
     /**
      * @param color duck color

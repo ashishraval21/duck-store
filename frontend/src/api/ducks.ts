@@ -60,6 +60,7 @@ export async function updateDuck(id: number, change: DuckChange): Promise<Duck> 
   return (await request<Duck>(`${BASE}/${id}`, { method: 'PUT', body: JSON.stringify(change) })).data;
 }
 
-export async function deleteDuck(id: number): Promise<void> {
-  await request<void>(`${BASE}/${id}`, { method: 'DELETE' });
+/** Refused with STALE_VERSION if the duck changed since `version` was read. */
+export async function deleteDuck(id: number, version: number): Promise<void> {
+  await request<void>(`${BASE}/${id}?version=${version}`, { method: 'DELETE' });
 }

@@ -82,14 +82,16 @@ public class DuckController {
     }
 
     /**
-     * @param id duck id
+     * @param id      duck id
+     * @param version version the caller last read; a changed duck is not deleted
      */
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Logically delete a duck")
     @ApiResponse(responseCode = "204", description = "Deleted")
     @ApiResponse(responseCode = "404", description = "DUCK_NOT_FOUND")
-    public void delete(@PathVariable Long id) {
-        ducks.delete(id);
+    @ApiResponse(responseCode = "409", description = "STALE_VERSION")
+    public void delete(@PathVariable Long id, @RequestParam long version) {
+        ducks.delete(id, version);
     }
 }

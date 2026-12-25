@@ -83,8 +83,8 @@ class DuckApiIT extends IntegrationTest {
     void deleteIsLogicalAndTheDuckCanBeAddedAgain() {
         long id = add("Red", "Large", "10", 5).body().get("id").asLong();
 
-        assertThat(send("DELETE", "/api/v1/ducks/" + id, null).status()).isEqualTo(204);
-        assertThat(send("DELETE", "/api/v1/ducks/" + id, null).status()).isEqualTo(404);
+        assertThat(send("DELETE", "/api/v1/ducks/" + id + "?version=0", null).status()).isEqualTo(204);
+        assertThat(send("DELETE", "/api/v1/ducks/" + id + "?version=0", null).status()).isEqualTo(404);
         assertThat(send("PUT", "/api/v1/ducks/" + id, updateJson("1", 1, 1)).status()).isEqualTo(404);
         assertThat(send("GET", "/api/v1/ducks", null).body().get("totalElements").asInt()).isZero();
         assertThat(jdbc.queryForObject("SELECT deleted FROM duck WHERE id = ?", Boolean.class, id)).isTrue();
@@ -148,6 +148,26 @@ class DuckApiIT extends IntegrationTest {
     @ValueSource(strings = {"page=-1", "size=0", "size=101", "direction=sideways", "page=abc"})
     void invalidListParametersAreRejected(String query) {
         assertThat(send("GET", "/api/v1/ducks?" + query, null).status()).isEqualTo(400);
+    }
+
+    @Test
+    void deleteBasedOnAnOldVersionKeepsStockTheCallerNeverSaw() {
+        long id = add("Red", "Large", "10", 42).body().get("id").asLong();
+        add("Red", "Large", "10", 1000);
+
+        Reply stale = send("DELETE", "/api/v1/ducks/" + id + "?version=0", null);
+
+        assertThat(stale.status()).isEqualTo(409);
+        assertThat(stale.body().get("code").asText()).isEqualTo("STALE_VERSION");
+        assertThat(jdbc.queryForObject("SELECT quantity FROM duck WHERE NOT deleted", Integer.class))
+                .isEqualTo(1042);
+    }
+
+    @Test
+    void deleteWithoutAVersionIsRejected() {
+        long id = add("Red", "Large", "10", 1).body().get("id").asLong();
+
+        assertThat(send("DELETE", "/api/v1/ducks/" + id, null).status()).isEqualTo(400);
     }
 
     @Test

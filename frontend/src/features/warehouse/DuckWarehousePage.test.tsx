@@ -196,7 +196,7 @@ describe('delete', () => {
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
 
     expect(await screen.findByText('Duck 1 deleted')).toBeInTheDocument();
-    expect(calls('DELETE')[0][0]).toBe('/api/v1/ducks/1');
+    expect(calls('DELETE')[0][0]).toMatch(/^\/api\/v1\/ducks\/1\?version=\d+$/);
   });
 
   it('reports a failed delete', async () => {
