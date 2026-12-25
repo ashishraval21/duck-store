@@ -5,6 +5,7 @@ import com.digitalharbor.duckstore.warehouse.dto.DuckPageResponse;
 import com.digitalharbor.duckstore.warehouse.dto.DuckResponse;
 import com.digitalharbor.duckstore.warehouse.dto.UpdateDuckRequest;
 import com.digitalharbor.duckstore.warehouse.service.DuckService;
+import com.digitalharbor.duckstore.warehouse.service.IdempotentAddService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -33,9 +35,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class DuckController {
 
     private final DuckService ducks;
+    private final IdempotentAddService adds;
 
-    DuckController(DuckService ducks) {
+    DuckController(DuckService ducks, IdempotentAddService adds) {
         this.ducks = ducks;
+        this.adds = adds;
     }
 
     /**
@@ -54,7 +58,8 @@ public class DuckController {
     }
 
     /**
-     * @param request stock to add
+     * @param idempotencyKey optional; repeating a request with the same key does not add again
+     * @param request        stock to add
      * @return 201 with the new duck, or 200 with the existing duck whose quantity was increased
      */
     @PostMapping
@@ -62,8 +67,13 @@ public class DuckController {
     @ApiResponse(responseCode = "201", description = "A new duck was created")
     @ApiResponse(responseCode = "200", description = "Quantity was added to an existing duck")
     @ApiResponse(responseCode = "409", description = "QUANTITY_LIMIT_EXCEEDED")
-    public ResponseEntity<DuckResponse> add(@Valid @RequestBody AddDuckRequest request) {
-        DuckService.AddResult result = ducks.add(request);
+    @ApiResponse(responseCode = "422", description = "IDEMPOTENCY_KEY_REUSED")
+    public ResponseEntity<DuckResponse> add(
+            @RequestHeader(name = "Idempotency-Key", required = false)
+            @Pattern(regexp = "[!-~]{1,100}", message = "must be 1 to 100 visible ASCII characters")
+            String idempotencyKey,
+            @Valid @RequestBody AddDuckRequest request) {
+        DuckService.AddResult result = adds.add(idempotencyKey, request);
         return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK).body(result.duck());
     }
 

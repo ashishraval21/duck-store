@@ -15,11 +15,12 @@ import { Controller, useForm } from 'react-hook-form';
 import { ApiError } from '../../api/client';
 import { COLORS, SIZES, type Duck } from '../../api/ducks';
 import { duckSchema, type DuckFormValues } from './duckSchema';
+import { useIdempotencyKey } from './useIdempotencyKey';
 
 interface DuckFormDialogProps {
   /** The duck being edited; omit to add a new one. */
   duck?: Duck;
-  onSubmit: (values: DuckFormValues) => Promise<void>;
+  onSubmit: (values: DuckFormValues, idempotencyKey: string) => Promise<void>;
   onClose: () => void;
 }
 
@@ -30,6 +31,7 @@ interface DuckFormDialogProps {
 export function DuckFormDialog({ duck, onSubmit, onClose }: DuckFormDialogProps) {
   const editing = duck !== undefined;
   const [failure, setFailure] = useState<string>();
+  const keyFor = useIdempotencyKey();
   const { control, handleSubmit, setError, formState } = useForm<DuckFormValues>({
     resolver: zodResolver(duckSchema(editing ? 'edit' : 'add')),
     defaultValues: {
@@ -43,7 +45,8 @@ export function DuckFormDialog({ duck, onSubmit, onClose }: DuckFormDialogProps)
   const submit = handleSubmit(async (values) => {
     setFailure(undefined);
     try {
-      await onSubmit(values);
+      const { color, size, price, quantity } = values;
+      await onSubmit(values, keyFor(JSON.stringify([color, size, Number(price), Number(quantity)])));
     } catch (error) {
       setFailure((error as Error).message);
       if (error instanceof ApiError) {
@@ -108,7 +111,7 @@ export function DuckFormDialog({ duck, onSubmit, onClose }: DuckFormDialogProps)
           <Button onClick={onClose} disabled={formState.isSubmitting}>
             Cancel
           </Button>
-          {/* Disabled while saving: adding is not idempotent, a double click would add twice. */}
+          {/* Disabled while saving, so one click is one request. */}
           <Button type="submit" variant="contained" disabled={formState.isSubmitting}>
             {formState.isSubmitting ? 'Saving…' : 'Save'}
           </Button>

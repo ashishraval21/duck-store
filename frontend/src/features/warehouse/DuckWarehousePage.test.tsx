@@ -136,6 +136,34 @@ describe('add form', () => {
   });
 });
 
+describe('retrying an add', () => {
+  const keys = () =>
+    calls('POST').map(([, init]) => (init?.headers as Record<string, string>)['Idempotency-Key']);
+
+  it('reuses the key for the same values and takes a new one when they change', async () => {
+    server([], () => json({ detail: 'The service is temporarily unavailable' }, 503));
+    const user = userEvent.setup();
+    render(<DuckWarehousePage />);
+    await user.click(screen.getByRole('button', { name: 'Add duck' }));
+    await choose(user, 'Color', 'Green');
+    await choose(user, 'Size', 'Small');
+    await user.type(screen.getByLabelText('Price (USD)'), '3');
+    await user.type(screen.getByLabelText('Quantity'), '1');
+
+    const save = screen.getByRole('button', { name: 'Save' });
+    await user.click(save);
+    await user.click(save);
+    await user.type(screen.getByLabelText('Quantity'), '0');
+    await user.click(save);
+
+    await waitFor(() => expect(keys()).toHaveLength(3));
+    const [first, retry, changed] = keys();
+    expect(first).toMatch(/^[0-9a-f]{32}$/);
+    expect(retry).toBe(first);
+    expect(changed).not.toBe(first);
+  });
+});
+
 describe('edit form', () => {
   it('locks color and size and sends the version it was opened with', async () => {
     server([red], () => json({ ...red, quantity: 0, version: 4 }));

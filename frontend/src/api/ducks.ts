@@ -51,8 +51,15 @@ export async function listDucks(
 }
 
 /** `created` is false when the stock was merged into an existing duck (HTTP 200 instead of 201). */
-export async function addDuck(duck: NewDuck): Promise<{ duck: Duck; created: boolean }> {
-  const { status, data } = await request<Duck>(BASE, { method: 'POST', body: JSON.stringify(duck) });
+export async function addDuck(
+  duck: NewDuck,
+  idempotencyKey: string,
+): Promise<{ duck: Duck; created: boolean }> {
+  const { status, data } = await request<Duck>(BASE, {
+    method: 'POST',
+    headers: { 'Idempotency-Key': idempotencyKey },
+    body: JSON.stringify(duck),
+  });
   return { duck: data, created: status === 201 };
 }
 

@@ -45,11 +45,11 @@ export function DuckWarehousePage() {
     }
   }, [data, page]);
 
-  const save = async ({ color, size, price, quantity }: DuckFormValues) => {
+  const save = async ({ color, size, price, quantity }: DuckFormValues, idempotencyKey: string) => {
     const amounts = { price: Number(price), quantity: Number(quantity) };
     try {
       if (formTarget === 'add') {
-        const { duck, created } = await addDuck({ color, size, ...amounts });
+        const { duck, created } = await addDuck({ color, size, ...amounts }, idempotencyKey);
         setNotice({
           severity: 'success',
           message: created

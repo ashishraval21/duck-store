@@ -43,7 +43,7 @@ public abstract class IntegrationTest {
 
     @BeforeEach
     void emptyTable() {
-        jdbc.execute("TRUNCATE TABLE duck");
+        jdbc.execute("TRUNCATE TABLE duck, idempotency_key");
     }
 
     /** Status and parsed body of an API call. */
@@ -57,6 +57,10 @@ public abstract class IntegrationTest {
                         ? HttpRequest.BodyPublishers.noBody()
                         : HttpRequest.BodyPublishers.ofString(body))
                 .build();
+        return exchange(request);
+    }
+
+    private Reply exchange(HttpRequest request) {
         try {
             HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
             return new Reply(response.statusCode(), JSON.readTree(response.body()));
@@ -66,6 +70,16 @@ public abstract class IntegrationTest {
             Thread.currentThread().interrupt();
             throw new IllegalStateException(e);
         }
+    }
+
+    /** Adds stock under an {@code Idempotency-Key}. */
+    protected Reply addWithKey(String key, String body) {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/ducks"))
+                .header("Content-Type", "application/json")
+                .header("Idempotency-Key", key)
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        return exchange(request);
     }
 
     protected Reply send(String method, String path, String body) {

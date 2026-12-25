@@ -68,8 +68,8 @@ public class DuckService {
 
     /**
      * Adds stock while preserving the merge rule: an active duck with the same color, size and
-     * price receives the quantity; otherwise a record is created. Not idempotent: repeating the
-     * call adds the stock again.
+     * price receives the quantity; otherwise a record is created. Repeating the call adds the
+     * stock again; {@link IdempotentAddService} guards retries.
      *
      * @param request validated stock to add
      * @return the resulting duck and whether it was created
