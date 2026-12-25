@@ -6,6 +6,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import org.springframework.validation.method.ParameterErrors;
+import org.springframework.validation.method.ParameterValidationResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.sql.SQLException;
@@ -107,11 +110,22 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     protected ResponseEntity<Object> handleHandlerMethodValidationException(HandlerMethodValidationException ex,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         List<FieldViolation> errors = ex.getParameterValidationResults().stream()
-                .flatMap(result -> result.getResolvableErrors().stream()
-                        .map(e -> new FieldViolation(result.getMethodParameter().getParameterName(),
-                                e.getDefaultMessage())))
+                .flatMap(GlobalExceptionHandler::violations)
                 .toList();
         return ResponseEntity.badRequest().body(validationProblem(errors));
+    }
+
+    /**
+     * A constrained header or query parameter makes Spring validate the whole method at once, body
+     * included; body violations still have to be reported under their field names.
+     */
+    private static Stream<FieldViolation> violations(ParameterValidationResult result) {
+        if (result instanceof ParameterErrors body) {
+            return body.getFieldErrors().stream()
+                    .map(e -> new FieldViolation(e.getField(), e.getDefaultMessage()));
+        }
+        return result.getResolvableErrors().stream()
+                .map(e -> new FieldViolation(result.getMethodParameter().getParameterName(), e.getDefaultMessage()));
     }
 
     @Override

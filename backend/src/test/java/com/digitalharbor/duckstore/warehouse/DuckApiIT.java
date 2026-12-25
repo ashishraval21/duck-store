@@ -184,6 +184,15 @@ class DuckApiIT extends IntegrationTest {
         assertThat(second.body().get("price").decimalValue()).isEqualByComparingTo("3");
     }
 
+    /** The UI attaches each message to its input by this name. */
+    @Test
+    void validationErrorsNameTheOffendingFields() {
+        Reply reply = send("POST", "/api/v1/ducks",
+                "{\"color\":\"Red\",\"size\":\"Large\",\"price\":-1,\"quantity\":0}");
+
+        assertThat(reply.body().get("errors").findValuesAsText("field")).containsExactlyInAnyOrder("price", "quantity");
+    }
+
     @Test
     void everyOperationDocumentsItsErrorsAsProblemDocuments() {
         JsonNode paths = send("GET", "/v3/api-docs", null).body().get("paths");
