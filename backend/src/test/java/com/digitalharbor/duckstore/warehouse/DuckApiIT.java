@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.digitalharbor.duckstore.support.IntegrationTest;
 import com.fasterxml.jackson.databind.JsonNode;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -146,6 +147,24 @@ class DuckApiIT extends IntegrationTest {
         assertThat(reply.status()).isEqualTo(400);
         assertThat(reply.body().get("code").asText()).isEqualTo("MALFORMED_REQUEST");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM duck", Integer.class)).isZero();
+    }
+
+    /** Exponents near the int limit overflow a digit count, so the price also needs a maximum. */
+    @ParameterizedTest
+    @ValueSource(strings = {"10000000000", "100e2147483646", "123456e2147483646", "1e2147483647"})
+    void aPriceAboveTheMaximumIsRejectedAndNothingChanges(String price) {
+        long id = add("Red", "Large", "10", 1).body().get("id").asLong();
+
+        Reply added = add("Red", "Large", price, 1);
+        Reply keyed = addWithKey("huge", duckJson("Red", "Large", price, 1));
+        Reply edited = send("PUT", "/api/v1/ducks/" + id, updateJson(price, 1, 0));
+
+        assertThat(List.of(added, keyed, edited)).allSatisfy(reply -> {
+            assertThat(reply.status()).isEqualTo(400);
+            assertThat(reply.body().get("code").asText()).isEqualTo("VALIDATION_FAILED");
+        });
+        assertThat(jdbc.queryForList("SELECT price::text || ' x ' || quantity FROM duck", String.class))
+                .containsExactly("10.00 x 1");
     }
 
     @ParameterizedTest

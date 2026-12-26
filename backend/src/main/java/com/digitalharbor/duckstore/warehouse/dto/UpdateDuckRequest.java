@@ -1,5 +1,6 @@
 package com.digitalharbor.duckstore.warehouse.dto;
 
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
@@ -16,7 +17,7 @@ import java.math.BigDecimal;
  * @param version  version the caller last read, used to detect concurrent changes
  */
 public record UpdateDuckRequest(
-        @NotNull @DecimalMin("0.01") @Digits(integer = 10, fraction = 2) BigDecimal price,
+        @NotNull @DecimalMin("0.01") @DecimalMax(DuckLimits.MAX_PRICE) @Digits(integer = 10, fraction = 2) BigDecimal price,
         @NotNull @Min(0) @Max(DuckLimits.MAX_QUANTITY) Integer quantity,
         @NotNull Long version) {
 

@@ -8,6 +8,12 @@ final class DuckLimits {
     /** Keeps single values well inside the INTEGER column; accumulated overflow is handled separately. */
     static final int MAX_QUANTITY = 1_000_000_000;
 
+    /**
+     * The largest value of the NUMERIC(12,2) column. Needed besides {@code @Digits}, whose digit
+     * count overflows for exponents near the int limit and lets them through.
+     */
+    static final String MAX_PRICE = "9999999999.99";
+
     private DuckLimits() {
     }
 

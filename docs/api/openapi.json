@@ -522,6 +522,7 @@
                 "properties": {
                     "price": {
                         "type": "number",
+                        "maximum": 9999999999.99,
                         "minimum": 0.01
                     },
                     "quantity": {
@@ -725,6 +726,7 @@
                     },
                     "price": {
                         "type": "number",
+                        "maximum": 9999999999.99,
                         "minimum": 0.01
                     },
                     "quantity": {

@@ -2,6 +2,7 @@ package com.digitalharbor.duckstore.warehouse.dto;
 
 import com.digitalharbor.duckstore.warehouse.api.Color;
 import com.digitalharbor.duckstore.warehouse.api.Size;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
@@ -21,7 +22,7 @@ import java.math.BigDecimal;
 public record AddDuckRequest(
         @NotNull Color color,
         @NotNull Size size,
-        @NotNull @DecimalMin("0.01") @Digits(integer = 10, fraction = 2) BigDecimal price,
+        @NotNull @DecimalMin("0.01") @DecimalMax(DuckLimits.MAX_PRICE) @Digits(integer = 10, fraction = 2) BigDecimal price,
         @NotNull @Min(1) @Max(DuckLimits.MAX_QUANTITY) Integer quantity) {
 
     /** Normalises the price before it is validated. */
