@@ -11,9 +11,56 @@ The exercise suggests Node with MySQL or MongoDB and allows any modern stack. Th
 Spring Boot 3.5, PostgreSQL 17, React 19 and TypeScript**. PostgreSQL's partial unique index and
 `ON CONFLICT` express the merge rule directly in the database.
 
-## Quick start (Docker only)
+## Quick start
 
-Needs Docker with Compose v2.
+Needs JDK 21, Node 22.12 or newer, and PostgreSQL 16 or 17, running. No Docker is needed to run the
+application.
+
+**1. Database** (once)
+
+```bash
+psql postgres -c "CREATE USER duckstore PASSWORD 'duckstore'"
+```
+
+```bash
+createdb -O duckstore duckstore
+```
+
+Run both as a PostgreSQL administrator. On Linux that usually means prefixing each with
+`sudo -u postgres`.
+
+**2. Backend** (from the repository root)
+
+```bash
+export DB_URL=jdbc:postgresql://localhost:5432/duckstore DB_PASSWORD=duckstore
+```
+
+```bash
+cd backend && ./mvnw spring-boot:run
+```
+
+The tables are created at start-up; there is no separate migration step. `./mvnw` must run on JDK 21:
+set `JAVA_HOME` if your default is a different version.
+
+**3. Frontend** (second terminal, from the repository root)
+
+```bash
+cd frontend && npm ci && npm run dev
+```
+
+| What | URL |
+|------|-----|
+| Warehouse UI | http://localhost:5173 |
+| Swagger UI | http://localhost:8080/swagger-ui.html |
+| OpenAPI JSON | http://localhost:8080/v3/api-docs (snapshot: [docs/api/openapi.json](docs/api/openapi.json)) |
+| Readiness | http://localhost:8080/actuator/health/readiness |
+
+The database starts empty. The dev server proxies `/api` to `localhost:8080`; override with
+`API_PROXY_TARGET`.
+
+## Or run everything with Docker
+
+Needs only Docker with Compose v2; no local Java, Node or PostgreSQL.
 
 ```bash
 cp .env.example .env
@@ -23,50 +70,9 @@ cp .env.example .env
 docker compose up --build --wait
 ```
 
-| What | URL |
-|------|-----|
-| Warehouse UI | http://localhost:3000 |
-| Swagger UI | http://localhost:8080/swagger-ui.html |
-| OpenAPI JSON | http://localhost:8080/v3/api-docs (snapshot: [docs/api/openapi.json](docs/api/openapi.json)) |
-| Readiness | http://localhost:8080/actuator/health/readiness |
-
-The database starts empty. Stop with `docker compose down`; add `--volumes` to erase the data.
-If a port is taken, change `UI_PORT`, `API_PORT` or `DB_PORT` in `.env`.
-
-## Running without containers for the app
-
-Needs JDK 21, Node 22.12 or newer, and PostgreSQL 17 (the compose database is the easiest).
-
-**1. Database**
-
-```bash
-docker compose up -d --wait db
-```
-
-To use your own PostgreSQL instead, create a database and a user for it, then set `DB_URL`,
-`DB_USERNAME` and `DB_PASSWORD`.
-
-**2. Backend** (from the repository root)
-
-```bash
-set -a; . ./.env; set +a
-```
-
-```bash
-cd backend && ./mvnw spring-boot:run
-```
-
-Flyway creates and upgrades the schema at start-up; there is no separate migration step. The default
-URL is `jdbc:postgresql://localhost:5433/duckstore`.
-
-**3. Frontend** (second terminal)
-
-```bash
-cd frontend && npm ci && npm run dev
-```
-
-Open http://localhost:5173. The dev server proxies `/api` to `localhost:8080`; override with
-`API_PROXY_TARGET`.
+The UI is then at http://localhost:3000 and the API at http://localhost:8080. Stop with
+`docker compose down`; add `--volumes` to erase the data. If a port is taken, change `UI_PORT`,
+`API_PORT` or `DB_PORT` in `.env`.
 
 ### Configuration
 
