@@ -138,8 +138,7 @@ Details: [high-level design](docs/architecture/high-level-design.md) ·
 [deployment](docs/architecture/deployment-architecture.md) ·
 [decision records](docs/decisions) ·
 [requirements analysis](docs/requirements-analysis.md) ·
-[assumptions and trade-offs](docs/assumptions-and-tradeoffs.md) ·
-[engineering evaluation](docs/engineering-evaluation.md)
+[assumptions and trade-offs](docs/assumptions-and-tradeoffs.md)
 
 ## Database
 

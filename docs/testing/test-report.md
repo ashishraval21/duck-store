@@ -6,7 +6,7 @@ Amazon Corretto 21; the frontend on Node 26.
 | Suite | Tests | Failed |
 |-------|-------|--------|
 | Backend unit | 68 | 0 |
-| Backend integration and concurrency (PostgreSQL 17) | 116 | 0 |
+| Backend integration and concurrency (PostgreSQL 17) | 121 | 0 |
 | Frontend (Vitest, React Testing Library) | 15 | 0 |
 
 | Coverage | Lines | Branches |
@@ -24,7 +24,8 @@ Amazon Corretto 21; the frontend on Node 26.
 | An edit never erases concurrent stock | Edit racing 20 adds, repeated 5 times |
 | A delete never removes unseen stock | Delete racing 20 adds (5 times) and racing an edit (10 times) |
 | A retried or simultaneous keyed add counts once | `IdempotencyIT`: 20 at once, repeated 5 times |
-| No request is unbounded | `RequestLimitsIT`: body size (also chunked), held lock, killed connection |
+| No request is unbounded | `RequestLimitsIT`: body size (also chunked), form body never read, held lock, killed connection |
+| A price above the column maximum is refused in any notation | `DuckApiIT`: add, keyed add and edit, including exponents that overflow a digit count |
 | Pricing is exact | Hand-worked cases, plus 5,000 random orders compared with an independent restatement of the formula |
 | Boundaries | 99/100/101 and 1000/1001 units, all packages, destinations and modes, full protection matrix |
 | Bad input is rejected and changes nothing | Malformed, mistyped, out-of-range, unknown-field, repeated-key, wrong-type and trailing-text requests |
