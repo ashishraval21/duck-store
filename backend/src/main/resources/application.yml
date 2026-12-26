@@ -1,6 +1,12 @@
 spring:
   application:
     name: duck-store
+  mvc:
+    formcontent:
+      filter:
+        # The API takes JSON only. This filter would read a form body in full before
+        # RequestSizeFilter could limit it.
+        enabled: false
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5433/duckstore}
     username: ${DB_USERNAME:duckstore}

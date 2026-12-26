@@ -45,6 +45,23 @@ class RequestLimitsIT extends IntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM duck", Integer.class)).isZero();
     }
 
+    /**
+     * Spring's form filter would read a form body in full, ahead of the size limit. The API takes
+     * JSON only, so a form body must never be read: the version in it is not seen.
+     */
+    @Test
+    void aFormBodyIsNeverReadSoItCannotBypassTheLimit() throws IOException, InterruptedException {
+        long id = add("Red", "Large", "10", 1).body().get("id").asLong();
+        byte[] form = ("version=0&padding=" + "a".repeat(20_000)).getBytes();
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/ducks/" + id))
+                .header("Content-Type", "application/x-www-form-urlencoded")
+                .method("DELETE", HttpRequest.BodyPublishers.ofInputStream(() -> new ByteArrayInputStream(form)))
+                .build();
+
+        assertThat(http.send(request, HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(400);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM duck WHERE NOT deleted", Integer.class)).isEqualTo(1);
+    }
+
     @Test
     void connectionsCarryDatabaseTimeouts() {
         assertThat(jdbc.queryForObject("SHOW statement_timeout", String.class)).isEqualTo("5s");
