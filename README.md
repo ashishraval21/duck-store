@@ -324,11 +324,9 @@ duck, since its adds queue on one row. A short
 deployment; a proposed production setup is in
 [deployment-architecture.md](docs/architecture/deployment-architecture.md).
 
-## Known limitations and next steps
+## Known limitations
 
 - An add retried without an `Idempotency-Key` counts twice; stored keys are never purged.
-- No authentication, authorisation or audit trail.
+- No authentication, as the exercise does not ask for it.
 - Percentage rates are constants; changing one needs a deployment.
-- The UI ships as one JavaScript file of about 600 kB (216 kB as nginx compresses it).
 - Spring Boot 3.5 is past its open-source support window; move to 4.x before real use.
-- The CI workflow has not yet run on GitHub.

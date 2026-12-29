@@ -84,6 +84,5 @@ Run on 24 December, before these changes:
 
 ## Not covered
 
-- The GitHub Actions workflow has never run.
 - No long-running soak test, and no container image scan. `npm audit` reported no vulnerabilities; an OSV
   check of 86 Java runtime dependencies listed 8 advisory entries, all Spring (see the README).
