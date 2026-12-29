@@ -10,11 +10,15 @@ with Testcontainers was on 26 December, before the latest changes.
 | Backend unit | 80 | 0 |
 | Backend integration and concurrency (PostgreSQL) | 139 | 0 |
 | Frontend (Vitest, React Testing Library) | 25 | 0 |
+| Browser, end to end (Playwright, Chrome) | 2, run 3 times each | 0 |
 
 | Coverage | Lines | Branches |
 |----------|-------|----------|
 | Backend (JaCoCo, unit + integration) | 97.3% | 81.6% |
 | Frontend (V8) | 98% | 91% |
+
+The browser tests ran against the real API and PostgreSQL 16.13, with the UI served by Vite instead
+of nginx.
 
 ## Critical scenarios
 
@@ -42,6 +46,20 @@ The upsert was temporarily replaced by a check-then-insert statement and the uni
 non-unique, in a throwaway copy. The simultaneous-add test then failed in all 5 repetitions, and the
 different-price, two-instance and add/delete tests failed too.
 
+## Load
+
+Measured on 30 December on an Apple M2 Pro with 100,000 ducks, 20 parallel clients and everything on
+the same machine. Each figure is the range of three 4-second rounds after a warm-up.
+
+| Request | Per second | Median | 99th percentile |
+|---------|------------|--------|-----------------|
+| List the first page | 1,020 to 1,167 | 17 to 19 ms | 29 to 33 ms |
+| Price an order | 16,394 to 18,936 | 1 ms | 3 to 4 ms |
+| Add to one single duck | 5,787 to 6,332 | 3 ms | 10 ms |
+
+No request failed, and the duck held exactly the 90,826 units expected. This is a short check on one
+machine, not a capacity figure for production.
+
 ## Manual checks
 
 Run on 30 December, without Docker:
@@ -67,6 +85,6 @@ Run on 24 December, before these changes:
 
 - The GitHub Actions workflow has never run.
 - The compression settings in `nginx.conf` have not been run in the container yet.
-- No automated browser end-to-end test; UI tests replace `fetch`.
-- No load or soak test, and no container image scan. `npm audit` reported no vulnerabilities; an OSV
+- The browser tests have not run against the nginx container yet; CI is set up to do that.
+- No long-running soak test, and no container image scan. `npm audit` reported no vulnerabilities; an OSV
   check of 86 Java runtime dependencies listed 8 advisory entries, all Spring (see the README).

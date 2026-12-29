@@ -81,23 +81,6 @@ erDiagram
     }
 ```
 
-## Sequence: add a duck
-
-```mermaid
-sequenceDiagram
-    participant UI
-    participant C as DuckController
-    participant S as DuckService
-    participant DB as PostgreSQL
-    UI->>C: POST /api/v1/ducks
-    C->>C: validate
-    C->>S: add(request)
-    S->>DB: INSERT ... ON CONFLICT DO UPDATE ... RETURNING
-    DB-->>S: row (version 0 means inserted)
-    S-->>C: duck, created
-    C-->>UI: 201 created or 200 merged
-```
-
 ## Sequence: two simultaneous adds
 
 ```mermaid
@@ -149,20 +132,6 @@ sequenceDiagram
         E-->>S: total and breakdown
         S-->>Client: 200
     end
-```
-
-## Sequence: stale edit
-
-```mermaid
-sequenceDiagram
-    participant U as Editor
-    participant API
-    participant DB as PostgreSQL
-    U->>API: GET (quantity 5, version 0)
-    Note over DB: another request adds 100, version 1
-    U->>API: PUT quantity 5, version 0
-    API-->>U: 409 STALE_VERSION
-    U->>API: GET (quantity 105, version 1)
 ```
 
 ## API contracts

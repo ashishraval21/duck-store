@@ -58,21 +58,13 @@ Source of truth: *Digital Harbor — Duck Store Coding Exercise, v2 (August 2026
 - A trusted network and trusted users; no authentication.
 - One currency (USD), one warehouse.
 - Inventory is small to moderate; offset pagination is adequate.
+- Spring Boot stays on the requested 3.x line although open-source support for 3.5 has ended.
 
 ## Edge cases
 
 Quantity 100/101 and 1000/1001; `10` and `10.00` being the same price; add racing delete; add racing
-edit; delete racing edit; repeated and simultaneous keyed adds; quantity overflow; `1.5` as a quantity; a number where an enum name is expected; unknown JSON
-fields such as `color` in an update.
-
-## Technical risks
-
-| Risk | Mitigation |
-|------|------------|
-| Check-then-insert race | Partial unique index + `INSERT … ON CONFLICT` |
-| Stale edit overwriting a concurrent add | Upsert increments `version` |
-| Retried `POST` counts stock twice | Optional `Idempotency-Key`, stored with the stock |
-| Spring Boot 3.5 open-source support has ended | Stay on the requested 3.x line; upgrade to 4.x is listed as future work |
+edit; delete racing edit; repeated and simultaneous keyed adds; quantity overflow; `1.5` as a
+quantity; a number where an enum name is expected; unknown JSON fields such as `color` in an update.
 
 ## Out of scope
 

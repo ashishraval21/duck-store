@@ -100,6 +100,9 @@ so Docker must be running). `./mvnw test` runs only the unit tests and needs no 
 cd frontend && npm ci && npm run lint && npm run test:coverage
 ```
 
+With the application running from docker compose and Chrome installed, `npm run test:e2e` clicks
+through it in a real browser. Set `E2E_BASE_URL` if the UI is not on port 3000.
+
 | Report | Location |
 |--------|----------|
 | Backend coverage | `backend/target/site/jacoco/index.html` |
@@ -111,18 +114,8 @@ What the tests prove and the latest results: [docs/testing/test-report.md](docs/
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    user([Warehouse user]) --> ui[React UI<br/>nginx]
-    client([API client]) --> api
-    ui -- /api --> api
-    subgraph api[Spring Boot application]
-        warehouse[warehouse module]
-        store[store module]
-        store -- DuckPriceCatalog --> warehouse
-    end
-    warehouse --> db[(PostgreSQL)]
-```
+A modular monolith: the store reads prices from the warehouse only through `DuckPriceCatalog`
+([diagram](docs/architecture/high-level-design.md)).
 
 | Package | Responsibility |
 |---------|----------------|
@@ -299,16 +292,11 @@ the rounded lines do not add up to it, a `ROUNDING` line of a cent or so makes t
 | Question | Decision |
 |----------|----------|
 | Several prices for one color and size | `409` listing them; never an arbitrary pick |
-| Sold-out (quantity 0) and deleted ducks | Not considered when resolving the price |
-| Order larger than stock | Still priced; nothing is reserved |
 | "Total cost" in the percentage rules | Quantity × price |
-| "United States", "US", "U.S.A." | All USA; likewise for Bolivia and India |
-| Price with 3+ decimals | Rejected, not rounded |
+| Order larger than stock | Still priced; nothing is reserved |
 | Edit that would duplicate another duck | `409 DUPLICATE_DUCK` |
-| Add after delete | New record |
-| `Price` typed as Double in the handout | `BigDecimal` / `NUMERIC` |
 
-The full list with reasons is in the [requirements analysis](docs/requirements-analysis.md).
+All 19 decisions, with reasons, are in the [requirements analysis](docs/requirements-analysis.md).
 
 ## Security
 
@@ -331,7 +319,8 @@ Swagger (`SPRINGDOC_API_DOCS_ENABLED=false`) and terminate TLS in front of the a
 
 The API keeps no session state, so instances can be added behind a load balancer; an integration
 test runs two against one database. The likely limit is write contention on a single very popular
-duck, since its adds queue on one row. No load testing has been done. The compose file is a local
+duck, since its adds queue on one row. A short
+[load measurement](docs/testing/test-report.md#load) on a laptop showed no failures. The compose file is a local
 deployment; a proposed production setup is in
 [deployment-architecture.md](docs/architecture/deployment-architecture.md).
 

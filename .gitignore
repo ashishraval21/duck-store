@@ -3,6 +3,7 @@ target/
 node_modules/
 dist/
 coverage/
+test-results/
 # local configuration and secrets
 .env
 .env.*
