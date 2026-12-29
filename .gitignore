@@ -4,6 +4,7 @@ node_modules/
 dist/
 coverage/
 test-results/
+playwright-report/
 # local configuration and secrets
 .env
 .env.*
@@ -16,3 +17,5 @@ test-results/
 .claude/
 # logs
 *.log
+# working notes and audit reports, not part of the submission
+docs/reports/
