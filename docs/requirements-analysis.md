@@ -41,7 +41,7 @@ Source of truth: *Digital Harbor — Duck Store Coding Exercise, v2 (August 2026
 | A6 | Do percentages apply to shipping? | No | Shipping is added as a separate charge |
 | A7 | Rounding | Exact arithmetic; total rounded once, HALF_UP to cents; lines rounded for display with an explicit rounding line if they do not add up | Matches exact math and the breakdown still reconciles |
 | A8 | "More than 100" / "exceeds 1000" | Strictly greater (101, 1001) | Literal reading |
-| A9 | Country spelling | Case-insensitive; common names and ISO codes of USA, Bolivia and India | "United States" must not silently get the 15% rate |
+| A9 | Country spelling | Case-insensitive; common and official names and ISO codes of USA, Bolivia and India; anything else is "other" | "United States" must not silently get the 15% rate |
 | A10 | Price with more than 2 decimals | Rejected | Rounding could silently merge two different prices |
 | A11 | Zero values | Price must be > 0; add quantity ≥ 1; edited quantity ≥ 0 | Selling out is valid; adding nothing is not |
 | A12 | Edit makes a duck identical to another | `409 DUPLICATE_DUCK` | An edit must not break the merge rule or silently delete a record |
@@ -52,6 +52,12 @@ Source of truth: *Digital Harbor — Duck Store Coding Exercise, v2 (August 2026
 | A17 | Delete of a duck that changed since it was listed | `409 STALE_VERSION`; `version` is required | Nobody should delete stock they have not seen |
 | A18 | A retried add | Optional `Idempotency-Key`; without it each request adds | Safe retries without breaking plain clients |
 | A19 | `3.000` as a price | Accepted as `3` | Trailing zeros add no precision |
+
+## Operating assumptions
+
+- A trusted network and trusted users; no authentication.
+- One currency (USD), one warehouse.
+- Inventory is small to moderate; offset pagination is adequate.
 
 ## Edge cases
 

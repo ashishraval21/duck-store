@@ -1,5 +1,7 @@
 package com.digitalharbor.duckstore;
 
+import static com.tngtech.archunit.base.DescribedPredicate.not;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
@@ -15,9 +17,8 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule storeSeesOnlyTheWarehouseApi = noClasses()
             .that().resideInAPackage("..store..")
-            .should().dependOnClassesThat().resideInAnyPackage("..warehouse.controller..",
-                    "..warehouse.service..", "..warehouse.repository..", "..warehouse.entity..",
-                    "..warehouse.dto..");
+            .should().dependOnClassesThat(resideInAPackage("..warehouse..")
+                    .and(not(resideInAPackage("..warehouse.api.."))));
 
     @ArchTest
     static final ArchRule warehouseDoesNotKnowTheStore = noClasses()

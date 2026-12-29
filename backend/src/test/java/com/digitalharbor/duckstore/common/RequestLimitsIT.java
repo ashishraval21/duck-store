@@ -33,6 +33,15 @@ class RequestLimitsIT extends IntegrationTest {
         assertThat(reply.body().get("code").asText()).isEqualTo("PAYLOAD_TOO_LARGE");
     }
 
+    /** Another limit of the same parser: such a body is malformed, not too large. */
+    @Test
+    void aNumberWithTooManyDigitsIsMalformed() {
+        Reply reply = send("POST", "/api/v1/ducks", duckJson("Red", "Large", "1".repeat(1_500), 1));
+
+        assertThat(reply.status()).isEqualTo(400);
+        assertThat(reply.body().get("code").asText()).isEqualTo("MALFORMED_REQUEST");
+    }
+
     /** A chunked request declares no length, so the limit has to apply while reading. */
     @Test
     void aChunkedBodyOverTheLimitIsRefused() throws IOException, InterruptedException {

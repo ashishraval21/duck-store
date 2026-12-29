@@ -15,7 +15,10 @@ class DestinationTest {
     @CsvSource({
             "USA, USA", "usa, USA", "U.S.A., USA", "us, USA", "'  United   States ', USA",
             "United States of America, USA", "Bolivia, BOLIVIA", "BO, BOLIVIA", "India, INDIA",
-            "in, INDIA", "Canada, OTHER", "Indiana, OTHER", "United Kingdom, OTHER"
+            "in, INDIA", "The United States, USA", "U S A, USA", "United States of America (the), USA",
+            "Bolivia (Plurinational State of), BOLIVIA", "Plurinational State of Bolivia, BOLIVIA",
+            "'Bolivia, Plurinational State of', BOLIVIA", "Republic of India, INDIA",
+            "'USA\u00a0', USA", "United\u00a0States, USA", "Canada, OTHER", "Indiana, OTHER", "United Kingdom, OTHER"
     })
     void classifies(String country, Destination expected) {
         assertThat(Destination.fromCountry(country)).isEqualTo(expected);

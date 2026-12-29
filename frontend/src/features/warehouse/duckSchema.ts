@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { COLORS, SIZES } from '../../api/ducks';
 
-const MAX_QUANTITY = 1_000_000_000;
+/** One add is limited; stock accumulated by several adds may be higher, and must stay editable. */
+const MAX_QUANTITY = { add: 1_000_000_000, edit: 2_147_483_647 };
 
 /**
  * Form validation, mirroring the backend limits. Numbers are validated as typed text so that
@@ -22,7 +23,7 @@ export function duckSchema(mode: 'add' | 'edit') {
       .trim()
       .regex(/^\d+$/, 'Enter a whole number')
       .refine((value) => Number(value) >= minQuantity, `Quantity must be at least ${minQuantity}`)
-      .refine((value) => Number(value) <= MAX_QUANTITY, 'Quantity is too large'),
+      .refine((value) => Number(value) <= MAX_QUANTITY[mode], 'Quantity is too large'),
   });
 }
 

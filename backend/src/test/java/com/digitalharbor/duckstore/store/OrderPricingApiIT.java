@@ -13,7 +13,8 @@ class OrderPricingApiIT extends IntegrationTest {
 
     private Reply price(String color, String size, int quantity, String country, String mode) {
         return send("POST", "/api/v1/store/orders/price",
-                "{\"color\":\"%s\",\"size\":\"%s\",\"quantity\":%d,\"destinationCountry\":\"%s\",\"shippingMode\":\"%s\"}"
+                ("{\"color\":\"%s\",\"size\":\"%s\",\"quantity\":%d,"
+                        + "\"destinationCountry\":\"%s\",\"shippingMode\":\"%s\"}")
                         .formatted(color, size, quantity, country, mode));
     }
 
@@ -80,14 +81,22 @@ class OrderPricingApiIT extends IntegrationTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
-            "{\"color\":\"Red\",\"size\":\"Large\",\"quantity\":0,\"destinationCountry\":\"USA\",\"shippingMode\":\"Air\"}",
-            "{\"color\":\"Red\",\"size\":\"Large\",\"quantity\":-1,\"destinationCountry\":\"USA\",\"shippingMode\":\"Air\"}",
-            "{\"color\":\"Red\",\"size\":\"Large\",\"quantity\":1,\"destinationCountry\":\"  \",\"shippingMode\":\"Air\"}",
-            "{\"color\":\"Red\",\"size\":\"Large\",\"quantity\":1,\"destinationCountry\":\"USA\",\"shippingMode\":\"Rail\"}",
-            "{\"color\":\"Red\",\"size\":\"Large\",\"quantity\":1,\"destinationCountry\":\"USA\"}",
-            "{\"color\":\"Red\",\"size\":\"Large\",\"quantity\":1,\"destinationCountry\":\"USA\",\"shippingMode\":\"Air\",\"price\":1}",
-            "{\"color\":\"Red\",\"size\":\"Large\",\"quantity\":1,\"destinationCountry\":91,\"shippingMode\":\"Air\"}",
-            "{\"color\":\"Red\",\"size\":\"Large\",\"quantity\":\"1\",\"destinationCountry\":\"USA\",\"shippingMode\":\"Air\"}"
+            "{\"color\":\"Red\",\"size\":\"Large\",\"quantity\":0,"
+                    + "\"destinationCountry\":\"USA\",\"shippingMode\":\"Air\"}",
+            "{\"color\":\"Red\",\"size\":\"Large\",\"quantity\":-1,"
+                    + "\"destinationCountry\":\"USA\",\"shippingMode\":\"Air\"}",
+            "{\"color\":\"Red\",\"size\":\"Large\",\"quantity\":1,"
+                    + "\"destinationCountry\":\"  \",\"shippingMode\":\"Air\"}",
+            "{\"color\":\"Red\",\"size\":\"Large\",\"quantity\":1,"
+                    + "\"destinationCountry\":\"USA\",\"shippingMode\":\"Rail\"}",
+            "{\"color\":\"Red\",\"size\":\"Large\",\"quantity\":1,"
+                    + "\"destinationCountry\":\"USA\"}",
+            "{\"color\":\"Red\",\"size\":\"Large\",\"quantity\":1,"
+                    + "\"destinationCountry\":\"USA\",\"shippingMode\":\"Air\",\"price\":1}",
+            "{\"color\":\"Red\",\"size\":\"Large\",\"quantity\":1,"
+                    + "\"destinationCountry\":91,\"shippingMode\":\"Air\"}",
+            "{\"color\":\"Red\",\"size\":\"Large\",\"quantity\":\"1\","
+                    + "\"destinationCountry\":\"USA\",\"shippingMode\":\"Air\"}"
     })
     void invalidOrdersAreRejected(String body) {
         assertThat(send("POST", "/api/v1/store/orders/price", body).status()).isEqualTo(400);

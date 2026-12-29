@@ -528,7 +528,7 @@
                     "quantity": {
                         "type": "integer",
                         "format": "int32",
-                        "maximum": 1000000000,
+                        "maximum": 2147483647,
                         "minimum": 0
                     },
                     "version": {

@@ -36,6 +36,12 @@ class RequestValidationTest {
         assertThat(validator.validate(new UpdateDuckRequest(BigDecimal.ONE, -1, 0L))).hasSize(1);
     }
 
+    /** Adds may accumulate more than one add can bring; such a duck must stay editable. */
+    @Test
+    void anEditAcceptsAnyStockThatAddsCanAccumulate() {
+        assertThat(validator.validate(new UpdateDuckRequest(BigDecimal.ONE, Integer.MAX_VALUE, 0L))).isEmpty();
+    }
+
     @Test
     void everyFieldIsRequired() {
         assertThat(validator.validate(new AddDuckRequest(null, null, null, null))).hasSize(4);

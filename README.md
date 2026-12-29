@@ -97,7 +97,7 @@ Runs unit tests, then integration and concurrency tests on a throwaway PostgreSQ
 so Docker must be running). `./mvnw test` runs only the unit tests and needs no Docker.
 
 ```bash
-cd frontend && npm ci && npm run test:coverage
+cd frontend && npm ci && npm run lint && npm run test:coverage
 ```
 
 | Report | Location |
@@ -140,16 +140,14 @@ frontend/   React application            postman/   API collection
 
 Details: [high-level design](docs/architecture/high-level-design.md) ·
 [low-level design and diagrams](docs/architecture/low-level-design.md) ·
-[system context](docs/architecture/system-context.md) ·
 [deployment](docs/architecture/deployment-architecture.md) ·
 [decision records](docs/decisions) ·
-[requirements analysis](docs/requirements-analysis.md) ·
-[assumptions and trade-offs](docs/assumptions-and-tradeoffs.md)
+[requirements analysis and assumptions](docs/requirements-analysis.md)
 
 ## Database
 
 Two tables, created by Flyway: `duck(id, color, size, price NUMERIC(12,2), quantity INTEGER, deleted, version)`
-and `idempotency_key(idempotency_key, request_hash, created, response_body, recorded_at)`.
+and `idempotency_key(idempotency_key, request, created, response_body, recorded_at)`.
 
 | Constraint or index | Purpose |
 |---------------------|---------|
@@ -210,6 +208,9 @@ through every endpoint; import it and run it top to bottom on an empty database.
 
 Any endpoint can also answer `413` (body over 16 KB), `415` (not JSON), `500` (unexpected) and
 `503 SERVICE_UNAVAILABLE` (database unreachable or too slow; safe to retry reads, and keyed adds).
+Every error has a `code`: one named in this section, or `VALIDATION_FAILED`, `MALFORMED_REQUEST`,
+`DUCK_NOT_FOUND`, `PAYLOAD_TOO_LARGE` or `INTERNAL_ERROR`. An error raised by the framework itself, such
+as an unknown path, has the name of its HTTP status, for example `NOT_FOUND`.
 
 ### Add and edit
 

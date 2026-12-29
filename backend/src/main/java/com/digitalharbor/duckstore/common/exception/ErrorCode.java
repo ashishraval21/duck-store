@@ -4,7 +4,9 @@ import org.springframework.http.HttpStatus;
 
 /**
  * Machine-readable error codes of the API. Clients branch on the code, not on the message text,
- * so codes are part of the public contract.
+ * so codes are part of the public contract. Errors raised by the framework itself carry the name of
+ * their HTTP status instead: {@code BAD_REQUEST}, {@code NOT_FOUND}, {@code METHOD_NOT_ALLOWED},
+ * {@code NOT_ACCEPTABLE} and {@code UNSUPPORTED_MEDIA_TYPE}.
  */
 public enum ErrorCode {
     VALIDATION_FAILED(HttpStatus.BAD_REQUEST),

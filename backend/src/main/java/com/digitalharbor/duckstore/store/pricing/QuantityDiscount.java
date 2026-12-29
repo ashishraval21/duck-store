@@ -19,6 +19,7 @@ class QuantityDiscount implements PriceAdjustment {
             return Optional.empty();
         }
         return Optional.of(new BreakdownLine(BreakdownLine.Code.QUANTITY_DISCOUNT,
-                "20% discount for more than 100 units", context.baseCost().multiply(RATE).negate()));
+                PriceAdjustment.percent(RATE) + " discount for more than " + THRESHOLD + " units",
+                context.baseCost().multiply(RATE).negate()));
     }
 }

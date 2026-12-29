@@ -1,18 +1,16 @@
 package com.digitalharbor.duckstore.common.exception;
 
+import com.fasterxml.jackson.core.exc.StreamConstraintsException;
 import com.fasterxml.jackson.databind.JsonMappingException;
-import jakarta.validation.ConstraintViolationException;
+import java.sql.SQLException;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import org.springframework.validation.method.ParameterErrors;
-import org.springframework.validation.method.ParameterValidationResult;
+import org.hibernate.TransactionException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import java.sql.SQLException;
-import org.hibernate.TransactionException;
+import org.springframework.core.MethodParameter;
 import org.springframework.core.NestedExceptionUtils;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpHeaders;
@@ -22,8 +20,11 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.validation.method.ParameterErrors;
+import org.springframework.validation.method.ParameterValidationResult;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
@@ -50,15 +51,6 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ResponseEntity.status(ex.code().status()).body(problem);
     }
 
-    /** Query and path parameter constraint violations. */
-    @ExceptionHandler(ConstraintViolationException.class)
-    ResponseEntity<ProblemDetail> handleConstraint(ConstraintViolationException ex) {
-        List<FieldViolation> errors = ex.getConstraintViolations().stream()
-                .map(v -> new FieldViolation(v.getPropertyPath().toString(), v.getMessage()))
-                .toList();
-        return ResponseEntity.badRequest().body(validationProblem(errors));
-    }
-
     /** The database cannot be reached: tell clients and load balancers that retrying later may work. */
     @ExceptionHandler({CannotCreateTransactionException.class, DataAccessResourceFailureException.class})
     ResponseEntity<ProblemDetail> handleDatabaseUnavailable(Exception ex) {
@@ -79,9 +71,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     /**
      * Failures that a later retry may not meet: the configured timeouts (lock_not_available,
-     * query_canceled), and a connection lost or shut down under a running request (class 08 and
-     * the 57P operator-intervention codes). When the connection is gone, the rollback fails too and
-     * hides the original error; that failed rollback is then the evidence.
+     * query_canceled), a deadlock (two edits exchanging the prices of two ducks), and a connection
+     * lost or shut down under a running request (class 08 and the 57P operator-intervention codes).
+     * When the connection is gone, the rollback fails too and hides the original error; that failed
+     * rollback is then the evidence.
      */
     private static boolean isTransientDatabaseFailure(Exception ex) {
         if (!(NestedExceptionUtils.getMostSpecificCause(ex) instanceof SQLException sql)) {
@@ -94,7 +87,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             return false;
         }
         String state = sql.getSQLState();
-        return state.startsWith("08") || state.startsWith("57P") || state.equals("55P03") || state.equals("57014");
+        return state.startsWith("08") || state.startsWith("57P") || state.equals("40P01") || state.equals("55P03")
+                || state.equals("57014");
     }
 
     @Override
@@ -117,21 +111,27 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     /**
      * A constrained header or query parameter makes Spring validate the whole method at once, body
-     * included; body violations still have to be reported under their field names.
+     * included; body violations still have to be reported under their field names, and a header under
+     * the name the client sent.
      */
     private static Stream<FieldViolation> violations(ParameterValidationResult result) {
         if (result instanceof ParameterErrors body) {
             return body.getFieldErrors().stream()
                     .map(e -> new FieldViolation(e.getField(), e.getDefaultMessage()));
         }
+        MethodParameter parameter = result.getMethodParameter();
+        RequestHeader header = parameter.getParameterAnnotation(RequestHeader.class);
+        String name = header == null ? parameter.getParameterName() : header.name();
         return result.getResolvableErrors().stream()
-                .map(e -> new FieldViolation(result.getMethodParameter().getParameterName(), e.getDefaultMessage()));
+                .map(e -> new FieldViolation(name, e.getDefaultMessage()));
     }
 
     @Override
     protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        if (NestedExceptionUtils.getMostSpecificCause(ex) instanceof RequestTooLargeException) {
+        // The parser has other limits too, such as the digits of a number; only this one is about size.
+        if (NestedExceptionUtils.getMostSpecificCause(ex) instanceof StreamConstraintsException limit
+                && limit.getMessage().startsWith("Document length")) {
             return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
                     .body(problem(ErrorCode.PAYLOAD_TOO_LARGE, "Request body is too large"));
         }
@@ -163,7 +163,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private ProblemDetail validationProblem(List<FieldViolation> errors) {
         ProblemDetail problem = problem(ErrorCode.VALIDATION_FAILED, "Request validation failed");
-        problem.setProperties(Map.of("code", ErrorCode.VALIDATION_FAILED.name(), "errors", errors));
+        problem.setProperty("errors", errors);
         return problem;
     }
 

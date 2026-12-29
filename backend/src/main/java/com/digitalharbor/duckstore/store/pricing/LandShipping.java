@@ -18,7 +18,7 @@ class LandShipping implements ShippingCharge {
 
     @Override
     public List<BreakdownLine> lines(int quantity) {
-        return List.of(new BreakdownLine(BreakdownLine.Code.SHIPPING, "Land shipping, USD 10 per unit",
+        return List.of(new BreakdownLine(BreakdownLine.Code.SHIPPING, "Land shipping, USD " + PER_UNIT + " per unit",
                 PER_UNIT.multiply(BigDecimal.valueOf(quantity))));
     }
 }

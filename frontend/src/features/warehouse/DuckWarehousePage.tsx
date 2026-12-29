@@ -81,7 +81,7 @@ export function DuckWarehousePage() {
   };
 
   return (
-    <Container maxWidth="md" sx={{ py: 4 }}>
+    <Container component="main" maxWidth="md" sx={{ py: 4 }}>
       <Typography variant="h4" component="h1" gutterBottom>
         Duck Warehouse
       </Typography>
@@ -150,7 +150,14 @@ export function DuckWarehousePage() {
         <ConfirmDeleteDialog duck={deleting} onConfirm={remove} onCancel={() => setDeleting(undefined)} />
       )}
 
-      <Snackbar open={!!notice} autoHideDuration={6000} onClose={() => setNotice(undefined)}>
+      {/* An error stays until it is closed: it may be the only sign that a delete was refused. */}
+      <Snackbar
+        open={!!notice}
+        autoHideDuration={notice?.severity === 'error' ? null : 6000}
+        onClose={() => {
+          if (notice?.severity !== 'error') setNotice(undefined);
+        }}
+      >
         {notice && (
           <Alert severity={notice.severity} variant="filled" onClose={() => setNotice(undefined)}>
             {notice.message}

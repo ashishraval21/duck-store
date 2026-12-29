@@ -24,6 +24,7 @@ export async function request<T>(
   init: RequestInit = {},
 ): Promise<{ status: number; data: T }> {
   let response: Response;
+  let body;
   const abort = new AbortController();
   let timedOut = false;
   const timer = setTimeout(() => {
@@ -38,6 +39,11 @@ export async function request<T>(
       signal: abort.signal,
       headers: { 'Content-Type': 'application/json', ...init.headers },
     });
+    // Read here, so that the time limit covers the body too. 204 has none; a proxy error page is not JSON.
+    body = await response.json().catch((error: unknown) => {
+      if (abort.signal.aborted) throw error;
+      return undefined;
+    });
   } catch (error) {
     // An aborted request is not a failure the user should hear about.
     if (init.signal?.aborted) throw error;
@@ -50,8 +56,6 @@ export async function request<T>(
     init.signal?.removeEventListener('abort', cancel);
   }
 
-  // 204 has no body; a proxy error page is not JSON.
-  const body = await response.json().catch(() => undefined);
   if (!response.ok) {
     throw new ApiError(
       body?.detail ?? `The server returned an error (${response.status}).`,
@@ -59,6 +63,9 @@ export async function request<T>(
       body?.code ?? 'UNKNOWN',
       body?.errors ?? [],
     );
+  }
+  if (body === undefined && response.status !== 204) {
+    throw new ApiError('The server sent an unexpected answer. Try again.', response.status, 'BAD_RESPONSE');
   }
   return { status: response.status, data: body as T };
 }

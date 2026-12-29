@@ -74,7 +74,7 @@ erDiagram
     }
     IDEMPOTENCY_KEY {
         varchar idempotency_key PK
-        char request_hash
+        varchar request
         boolean created
         text response_body
         timestamptz recorded_at

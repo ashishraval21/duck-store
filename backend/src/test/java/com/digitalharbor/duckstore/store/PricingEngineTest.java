@@ -19,6 +19,7 @@ import com.digitalharbor.duckstore.store.pricing.PricingEngine;
 import com.digitalharbor.duckstore.store.pricing.Quote;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.List;
 import java.util.Random;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -40,7 +41,7 @@ class PricingEngineTest {
 
     @Test
     void percentagesApplyToTheBaseCostAndAreNotCompounded() {
-        // base 1000; -200 quantity; +50 wood; +190 India; +1010 land (101 × 10) on a 101-unit order
+        // base 1010 (101 × 10); -202 quantity; +50.50 wood; +191.90 India; +1010 land
         Quote q = quote("10.00", 101, WOOD, INDIA, LAND);
 
         assertThat(amount(q, BreakdownLine.Code.BASE_COST)).isEqualByComparingTo("1010.00");
@@ -90,6 +91,22 @@ class PricingEngineTest {
     void shippingCharge(ShippingMode mode, int quantity, String expected) {
         assertThat(amount(quote("10.00", quantity, WOOD, USA, mode), BreakdownLine.Code.SHIPPING))
                 .isEqualByComparingTo(expected);
+    }
+
+    /** Customers read these texts, so they must state the rates that were applied. */
+    @Test
+    void descriptionsStateTheRates() {
+        assertThat(descriptions(quote("1", 1001, WOOD, INDIA, AIR))).containsExactly("Quantity × unit price",
+                "20% discount for more than 100 units", "Wood package +5%", "Destination INDIA +19%",
+                "Air shipping, USD 30 per unit", "15% off air shipping for more than 1000 units");
+        assertThat(descriptions(quote("1", 1, PLASTIC, USA, LAND)))
+                .contains("Plastic package +10%", "Land shipping, USD 10 per unit");
+        assertThat(descriptions(quote("1", 1, PackageType.CARDBOARD, USA, SEA)))
+                .contains("Cardboard package -1%", "Sea shipping, flat USD 400");
+    }
+
+    private static List<String> descriptions(Quote quote) {
+        return quote.lines().stream().map(BreakdownLine::description).toList();
     }
 
     @Test

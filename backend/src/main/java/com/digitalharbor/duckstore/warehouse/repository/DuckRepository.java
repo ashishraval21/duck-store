@@ -30,6 +30,9 @@ public interface DuckRepository extends Repository<Duck, Long> {
      * using the partial unique index {@code ux_duck_active_identity}. The version is incremented so
      * that an edit prepared before this addition cannot overwrite it.
      *
+     * <p>Call it at most once per duck and transaction: a second call would return the values that
+     * Hibernate already holds, not the ones in the database.
+     *
      * @param color    color enum name
      * @param size     size enum name
      * @param price    unit price
@@ -68,7 +71,10 @@ public interface DuckRepository extends Repository<Duck, Long> {
      * @return 1 if the duck was deleted, 0 if it is missing, deleted or has changed
      */
     @Modifying
-    @Query("update Duck d set d.deleted = true, d.version = d.version + 1 where d.id = :id and d.version = :version and d.deleted = false")
+    @Query("""
+            update Duck d set d.deleted = true, d.version = d.version + 1
+            where d.id = :id and d.version = :version and d.deleted = false
+            """)
     int softDelete(@Param("id") Long id, @Param("version") long version);
 
     /**

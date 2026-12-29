@@ -13,18 +13,17 @@ import org.springframework.stereotype.Component;
 @Order(2)
 class PackagingAdjustment implements PriceAdjustment {
 
-    private record Rule(BigDecimal rate, String description) {
-    }
-
-    private static final Map<PackageType, Rule> RULES = new EnumMap<>(Map.of(
-            PackageType.WOOD, new Rule(new BigDecimal("0.05"), "Wood package +5%"),
-            PackageType.PLASTIC, new Rule(new BigDecimal("0.10"), "Plastic package +10%"),
-            PackageType.CARDBOARD, new Rule(new BigDecimal("-0.01"), "Cardboard package -1%")));
+    private static final Map<PackageType, BigDecimal> RATES = new EnumMap<>(Map.of(
+            PackageType.WOOD, new BigDecimal("0.05"),
+            PackageType.PLASTIC, new BigDecimal("0.10"),
+            PackageType.CARDBOARD, new BigDecimal("-0.01")));
 
     @Override
     public Optional<BreakdownLine> apply(PricingContext context) {
-        Rule rule = RULES.get(context.packageType());
-        return Optional.of(new BreakdownLine(BreakdownLine.Code.PACKAGING, rule.description(),
-                context.baseCost().multiply(rule.rate())));
+        BigDecimal rate = RATES.get(context.packageType());
+        String sign = rate.signum() > 0 ? "+" : "";
+        return Optional.of(new BreakdownLine(BreakdownLine.Code.PACKAGING,
+                context.packageType() + " package " + sign + PriceAdjustment.percent(rate),
+                context.baseCost().multiply(rate)));
     }
 }

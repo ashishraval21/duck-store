@@ -1,9 +1,11 @@
 package com.digitalharbor.duckstore.warehouse;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.digitalharbor.duckstore.support.IntegrationTest;
 import com.fasterxml.jackson.databind.JsonNode;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -38,6 +40,26 @@ class DuckApiIT extends IntegrationTest {
         assertThat(ascending.body().get("totalElements").asInt()).isEqualTo(3);
         assertThat(ascending.body().get("totalPages").asInt()).isEqualTo(2);
         assertThat(descending.body().get("content").findValuesAsText("quantity")).containsExactly("30", "20", "10");
+    }
+
+    /** Without a tie-breaker, ducks of equal quantity could repeat on one page and be missing from the next. */
+    @Test
+    void ducksOfEqualQuantityAreListedInIdOrderInBothDirections() {
+        List<String> ids = new ArrayList<>();
+        for (String color : List.of("Red", "Green", "Yellow", "Black")) {
+            ids.add(add(color, "Large", "10", 5).body().get("id").asText());
+        }
+        // moves the first row behind the others in the table
+        send("PUT", "/api/v1/ducks/" + ids.get(0), updateJson("11", 5, 0));
+
+        for (String direction : List.of("asc", "desc")) {
+            List<String> listed = new ArrayList<>();
+            for (int page = 0; page < 2; page++) {
+                listed.addAll(send("GET", "/api/v1/ducks?size=2&direction=" + direction + "&page=" + page, null)
+                        .body().get("content").findValuesAsText("id"));
+            }
+            assertThat(listed).isEqualTo(ids);
+        }
     }
 
     @Test
@@ -108,6 +130,18 @@ class DuckApiIT extends IntegrationTest {
         assertThat(overflow.status()).isEqualTo(409);
         assertThat(overflow.body().get("code").asText()).isEqualTo("QUANTITY_LIMIT_EXCEEDED");
         assertThat(jdbc.queryForObject("SELECT quantity FROM duck", Integer.class)).isEqualTo(2_000_000_000);
+    }
+
+    @Test
+    void thePriceOfADuckWithVeryLargeStockCanBeEdited() {
+        add("Red", "Large", "10", 1_000_000_000);
+        Reply merged = add("Red", "Large", "10", 1_000_000_000);
+
+        Reply edited = send("PUT", "/api/v1/ducks/" + merged.body().get("id").asLong(),
+                updateJson("11", 2_000_000_000, 1));
+
+        assertThat(edited.status()).isEqualTo(200);
+        assertThat(edited.body().get("quantity").asInt()).isEqualTo(2_000_000_000);
     }
 
     @ParameterizedTest
@@ -242,13 +276,13 @@ class DuckApiIT extends IntegrationTest {
         String insert = "INSERT INTO duck (color, size, price, quantity) VALUES (?, ?, ?::numeric, ?)";
         jdbc.update(insert, "RED", "LARGE", "1", 1);
 
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.update(insert, "RED", "LARGE", "1.00", 1))
+        assertThatThrownBy(() -> jdbc.update(insert, "RED", "LARGE", "1.00", 1))
                 .hasMessageContaining("ux_duck_active_identity");
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.update(insert, "BLUE", "LARGE", "1", 1))
+        assertThatThrownBy(() -> jdbc.update(insert, "BLUE", "LARGE", "1", 1))
                 .hasMessageContaining("check constraint");
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.update(insert, "RED", "SMALL", "0", 1))
+        assertThatThrownBy(() -> jdbc.update(insert, "RED", "SMALL", "0", 1))
                 .hasMessageContaining("check constraint");
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.update(insert, "RED", "SMALL", "1", -1))
+        assertThatThrownBy(() -> jdbc.update(insert, "RED", "SMALL", "1", -1))
                 .hasMessageContaining("check constraint");
     }
 }

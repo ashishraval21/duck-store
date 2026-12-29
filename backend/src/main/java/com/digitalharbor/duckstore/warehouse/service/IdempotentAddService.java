@@ -6,11 +6,8 @@ import com.digitalharbor.duckstore.warehouse.dto.AddDuckRequest;
 import com.digitalharbor.duckstore.warehouse.dto.DuckResponse;
 import com.digitalharbor.duckstore.warehouse.repository.IdempotencyKeyStore;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,23 +40,26 @@ public class IdempotentAddService {
         if (key == null) {
             return ducks.add(request);
         }
-        String hash = fingerprint(request);
-        if (!keys.claim(key, hash)) {
-            return replay(keys.find(key), hash);
+        String content = canonical(request);
+        if (!keys.claim(key, content)) {
+            return replay(keys.find(key), content);
         }
         DuckService.AddResult result = ducks.add(request);
         keys.complete(key, result.created(), write(result.duck()));
         return result;
     }
 
-    private DuckService.AddResult replay(IdempotencyKeyStore.Outcome outcome, String hash) {
-        if (!outcome.requestHash().equals(hash)) {
+    private DuckService.AddResult replay(IdempotencyKeyStore.Outcome outcome, String content) {
+        if (!outcome.request().equals(content)) {
             throw new BusinessException(ErrorCode.IDEMPOTENCY_KEY_REUSED,
                     "This Idempotency-Key was already used for a different request");
         }
         try {
-            return new DuckService.AddResult(json.readValue(outcome.responseBody(), DuckResponse.class),
-                    outcome.created());
+            // Keys outlive releases: an answer stored by an older version may have a field that is gone now.
+            DuckResponse duck = json.readerFor(DuckResponse.class)
+                    .without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                    .readValue(outcome.responseBody());
+            return new DuckService.AddResult(duck, outcome.created());
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("Stored response cannot be read", e);
         }
@@ -74,14 +74,8 @@ public class IdempotentAddService {
     }
 
     /** Built from the parsed values, so "10" and "10.00", or "red" and "Red", are the same request. */
-    private static String fingerprint(AddDuckRequest request) {
-        String canonical = String.join("|", request.color().name(), request.size().name(),
+    private static String canonical(AddDuckRequest request) {
+        return String.join("|", request.color().name(), request.size().name(),
                 request.price().stripTrailingZeros().toPlainString(), request.quantity().toString());
-        try {
-            return HexFormat.of().formatHex(
-                    MessageDigest.getInstance("SHA-256").digest(canonical.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
     }
 }

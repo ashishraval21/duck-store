@@ -26,10 +26,13 @@ class AirShipping implements ShippingCharge {
     public List<BreakdownLine> lines(int quantity) {
         BigDecimal charge = PER_UNIT.multiply(BigDecimal.valueOf(quantity));
         List<BreakdownLine> lines = new ArrayList<>();
-        lines.add(new BreakdownLine(BreakdownLine.Code.SHIPPING, "Air shipping, USD 30 per unit", charge));
+        lines.add(new BreakdownLine(BreakdownLine.Code.SHIPPING, "Air shipping, USD " + PER_UNIT + " per unit",
+                charge));
         if (quantity > DISCOUNT_THRESHOLD) {
             lines.add(new BreakdownLine(BreakdownLine.Code.AIR_SHIPPING_DISCOUNT,
-                    "15% off air shipping for more than 1000 units", charge.multiply(DISCOUNT_RATE).negate()));
+                    PriceAdjustment.percent(DISCOUNT_RATE) + " off air shipping for more than " + DISCOUNT_THRESHOLD
+                            + " units",
+                    charge.multiply(DISCOUNT_RATE).negate()));
         }
         return lines;
     }

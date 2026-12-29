@@ -23,6 +23,18 @@ function server(ducks: Duck[], write: () => Response = () => json({})) {
   fetchMock.mockImplementation(async (_url, init) => (init?.method ? write() : pageOf(...ducks)));
 }
 
+/** Like {@link server}, but writes stay unanswered until the returned function is called. */
+function slowServer(ducks: Duck[], write: () => Response) {
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => (answer = resolve));
+  fetchMock.mockImplementation(async (_url, init) => {
+    if (!init?.method) return pageOf(...ducks);
+    await answered;
+    return write();
+  });
+  return () => answer();
+}
+
 beforeEach(() => {
   fetchMock.mockReset();
   vi.stubGlobal('fetch', fetchMock);
@@ -39,7 +51,7 @@ describe('listing', () => {
     render(<DuckWarehousePage />);
 
     expect(screen.getByRole('progressbar', { name: 'Loading ducks' })).toBeInTheDocument();
-    const row = await screen.findByRole('row', { name: /XLarge/ });
+    const row = await within(screen.getByRole('main')).findByRole('row', { name: /XLarge/ });
     expect(within(row).getByText('200.00 USD')).toBeInTheDocument();
     expect(within(row).getByText('10000')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('progressbar')).not.toBeInTheDocument());
@@ -50,6 +62,14 @@ describe('listing', () => {
     render(<DuckWarehousePage />);
 
     expect(await screen.findByText(/No ducks in the warehouse yet/)).toBeInTheDocument();
+  });
+
+  it('reports a page that is not from the API instead of an empty warehouse', async () => {
+    fetchMock.mockImplementation(async () => new Response('<html></html>', { status: 200 }));
+    render(<DuckWarehousePage />);
+
+    expect(await screen.findByText(/unexpected answer/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });
 
   it('shows the failure and recovers on retry', async () => {
@@ -91,6 +111,40 @@ describe('add form', () => {
     expect(screen.getByText('Enter a price with at most 2 decimals')).toBeInTheDocument();
     expect(screen.getByText('Quantity must be at least 1')).toBeInTheDocument();
     expect(calls('POST')).toHaveLength(0);
+  });
+
+  it('refuses more units than one add may bring', async () => {
+    server([]);
+    const user = userEvent.setup();
+    render(<DuckWarehousePage />);
+
+    await user.click(screen.getByRole('button', { name: 'Add duck' }));
+    await choose(user, 'Color', 'Red');
+    await choose(user, 'Size', 'Large');
+    await user.type(screen.getByLabelText('Price (USD)'), '1');
+    await user.type(screen.getByLabelText('Quantity'), '1000000001');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('Quantity is too large')).toBeInTheDocument();
+    expect(calls('POST')).toHaveLength(0);
+  });
+
+  it('sends one request when Save is double-clicked', async () => {
+    const answer = slowServer([], () => json(red, 201));
+    const user = userEvent.setup();
+    render(<DuckWarehousePage />);
+
+    await user.click(screen.getByRole('button', { name: 'Add duck' }));
+    await choose(user, 'Color', 'Red');
+    await choose(user, 'Size', 'XLarge');
+    await user.type(screen.getByLabelText('Price (USD)'), '200');
+    await user.type(screen.getByLabelText('Quantity'), '5');
+    await user.dblClick(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(calls('POST')).not.toHaveLength(0));
+    answer();
+
+    expect(await screen.findByText('Duck 1 added')).toBeInTheDocument();
+    expect(calls('POST')).toHaveLength(1);
   });
 
   it('sends the duck and reports a merge', async () => {
@@ -186,6 +240,20 @@ describe('edit form', () => {
     expect(JSON.parse(init!.body as string)).toEqual({ price: 200, quantity: 0, version: 3 });
   });
 
+  it('can change the price of a duck holding more than one add may bring', async () => {
+    const huge = { ...red, quantity: 2_000_000_000 };
+    server([huge], () => json({ ...huge, price: 201, version: 4 }));
+    const user = userEvent.setup();
+    render(<DuckWarehousePage />);
+
+    await user.click(await screen.findByRole('button', { name: 'Edit duck 1' }));
+    await user.clear(screen.getByLabelText('Price (USD)'));
+    await user.type(screen.getByLabelText('Price (USD)'), '201');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('Duck 1 updated')).toBeInTheDocument();
+  });
+
   it('closes and reloads when someone else changed the duck', async () => {
     server([red], () =>
       json({ detail: 'The duck was changed by someone else.', code: 'STALE_VERSION' }, 409),
@@ -227,6 +295,41 @@ describe('delete', () => {
     expect(calls('DELETE')[0][0]).toMatch(/^\/api\/v1\/ducks\/1\?version=\d+$/);
   });
 
+  it('sends one request when Delete is double-clicked', async () => {
+    const answer = slowServer([red], () => json(null, 204));
+    const user = userEvent.setup();
+    render(<DuckWarehousePage />);
+
+    await user.click(await screen.findByRole('button', { name: 'Delete duck 1' }));
+    await user.dblClick(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
+    answer();
+
+    expect(await screen.findByText('Duck 1 deleted')).toBeInTheDocument();
+    expect(calls('DELETE')).toHaveLength(1);
+  });
+
+  it('steps back a page after deleting the last row of the last page', async () => {
+    const last: Duck = { ...red, id: 11, color: 'Black' };
+    let deleted = false;
+    fetchMock.mockImplementation(async (url, init) => {
+      if (init?.method === 'DELETE') {
+        deleted = true;
+        return json(null, 204);
+      }
+      const page = Number(new URL(url, 'http://localhost').searchParams.get('page'));
+      const content = page === 0 ? [red] : deleted ? [] : [last];
+      return json({ content, page, size: 10, totalElements: deleted ? 10 : 11, totalPages: deleted ? 1 : 2 });
+    });
+    const user = userEvent.setup();
+    render(<DuckWarehousePage />);
+
+    await user.click(await screen.findByRole('button', { name: 'Go to next page' }));
+    await user.click(await screen.findByRole('button', { name: 'Delete duck 11' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
+
+    expect(await screen.findByRole('button', { name: 'Edit duck 1' })).toBeInTheDocument();
+  });
+
   it('reports a failed delete', async () => {
     server([red], () => json({ detail: 'Duck 1 does not exist', code: 'DUCK_NOT_FOUND' }, 404));
     const user = userEvent.setup();
@@ -236,5 +339,22 @@ describe('delete', () => {
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
 
     expect(await screen.findByText('Duck 1 does not exist')).toBeInTheDocument();
+  });
+
+  it('keeps the reason for a refused delete on screen until it is closed', async () => {
+    server([red], () => json({ detail: 'Duck 1 does not exist', code: 'DUCK_NOT_FOUND' }, 404));
+    const user = userEvent.setup();
+    render(<DuckWarehousePage />);
+
+    await user.click(await screen.findByRole('button', { name: 'Delete duck 1' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
+    await screen.findByText('Duck 1 does not exist');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await user.click(screen.getByRole('heading', { name: 'Duck Warehouse' }));
+    await user.keyboard('{Escape}');
+    expect(screen.getByText('Duck 1 does not exist')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByText('Duck 1 does not exist')).not.toBeInTheDocument());
   });
 });

@@ -22,8 +22,9 @@ import java.math.BigDecimal;
 public record AddDuckRequest(
         @NotNull Color color,
         @NotNull Size size,
-        @NotNull @DecimalMin("0.01") @DecimalMax(DuckLimits.MAX_PRICE) @Digits(integer = 10, fraction = 2) BigDecimal price,
-        @NotNull @Min(1) @Max(DuckLimits.MAX_QUANTITY) Integer quantity) {
+        @NotNull @DecimalMin("0.01") @DecimalMax(DuckLimits.MAX_PRICE) @Digits(integer = 10, fraction = 2)
+        BigDecimal price,
+        @NotNull @Min(1) @Max(DuckLimits.MAX_ADDED_QUANTITY) Integer quantity) {
 
     /** Normalises the price before it is validated. */
     public AddDuckRequest {

@@ -11,11 +11,11 @@ import org.springframework.stereotype.Repository;
 public class IdempotencyKeyStore {
 
     /**
-     * @param requestHash  fingerprint of the request first sent with the key
+     * @param request      content of the request first sent with the key
      * @param created      whether that request created a duck
      * @param responseBody the response it received, as JSON
      */
-    public record Outcome(String requestHash, boolean created, String responseBody) {
+    public record Outcome(String request, boolean created, String responseBody) {
     }
 
     private final JdbcClient jdbc;
@@ -28,14 +28,14 @@ public class IdempotencyKeyStore {
      * Claims a key. If another transaction has claimed it and not finished, this waits for it.
      *
      * @param key         client-chosen key
-     * @param requestHash fingerprint of the request
+     * @param request     content of the request
      * @return true if the key was new and now belongs to the caller
      */
-    public boolean claim(String key, String requestHash) {
+    public boolean claim(String key, String request) {
         return jdbc.sql("""
-                INSERT INTO idempotency_key (idempotency_key, request_hash) VALUES (?, ?)
+                INSERT INTO idempotency_key (idempotency_key, request) VALUES (?, ?)
                 ON CONFLICT (idempotency_key) DO NOTHING
-                """).params(key, requestHash).update() == 1;
+                """).params(key, request).update() == 1;
     }
 
     /**
@@ -54,7 +54,7 @@ public class IdempotencyKeyStore {
      * @return what happened under it
      */
     public Outcome find(String key) {
-        return jdbc.sql("SELECT request_hash, created, response_body FROM idempotency_key WHERE idempotency_key = ?")
+        return jdbc.sql("SELECT request, created, response_body FROM idempotency_key WHERE idempotency_key = ?")
                 .param(key)
                 .query((row, n) -> new Outcome(row.getString(1), row.getBoolean(2), row.getString(3)))
                 .single();

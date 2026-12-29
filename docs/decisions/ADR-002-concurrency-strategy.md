@@ -31,6 +31,10 @@ writers share.
 ## Consequences
 - PostgreSQL-specific SQL (the reason tests run on real PostgreSQL, not H2).
 - Deleted rows are outside the index, so a duck can be re-created after deletion.
-- Writers of one identity queue on its row lock; transactions are a single statement, so the wait is
-  short.
+- Writers of one identity queue on its row lock. Transactions are short: an add is one statement, an
+  add with an `Idempotency-Key` three (claim the key, upsert, store the response), an edit a read
+  and an `UPDATE`.
+- Two simultaneous edits that exchange the prices of two ducks of one color and size can deadlock on
+  the unique index. PostgreSQL cancels one after about a second; it is answered with `503` and changes
+  nothing. The other is refused with `409 DUPLICATE_DUCK`, as it would be without the race.
 - The identity sequence advances on conflicts, so ids can have gaps.

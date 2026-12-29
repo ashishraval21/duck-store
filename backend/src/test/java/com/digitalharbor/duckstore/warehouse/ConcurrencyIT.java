@@ -10,7 +10,9 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -19,6 +21,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.IntFunction;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.builder.SpringApplicationBuilder;
@@ -28,6 +31,9 @@ import org.springframework.context.ConfigurableApplicationContext;
 class ConcurrencyIT extends IntegrationTest {
 
     private static final int REQUESTS = 50;
+
+    /** The head start in milliseconds runs from -20 to 19, so that each side wins some rounds. */
+    private static final int RACE_ROUNDS = 40;
 
     /** Runs the calls on their own threads and releases them all at once. */
     private static <T> List<T> simultaneously(int count, IntFunction<T> call) throws Exception {
@@ -54,6 +60,17 @@ class ConcurrencyIT extends IntegrationTest {
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    /** Makes the call after a delay; a negative delay is none. */
+    private static <T> T after(int millis, Supplier<T> call) {
+        try {
+            Thread.sleep(Math.max(0, millis));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
+        return call.get();
     }
 
     private int count(String sql) {
@@ -153,40 +170,102 @@ class ConcurrencyIT extends IntegrationTest {
         assertThat(replies).filteredOn(r -> r.status() == 409).hasSize(19);
     }
 
-    /** An edit may win or lose against the adds, but it must never erase units it did not see. */
-    @RepeatedTest(5)
+    /**
+     * An edit may win or lose against the adds, but it must never erase units it did not see. Both
+     * outcomes have to occur, otherwise the test would prove only one of them.
+     */
+    @Test
     void anEditRacingWithAddsNeverLosesStock() throws Exception {
-        long id = add("Red", "Large", "10", 1000).body().get("id").asLong();
+        Set<Boolean> outcomes = new HashSet<>();
+        for (int round = 0; round < RACE_ROUNDS; round++) {
+            jdbc.execute("TRUNCATE TABLE duck");
+            long id = add("Red", "Large", "10", 1000).body().get("id").asLong();
+            int headStart = round - RACE_ROUNDS / 2;
 
-        List<Reply> replies = simultaneously(21, i -> i == 10
-                ? send("PUT", "/api/v1/ducks/" + id, updateJson("10", 0, 0))
-                : add("Red", "Large", "10", 1));
+            List<Reply> replies = simultaneously(21, i -> i == 10
+                    ? after(-headStart, () -> send("PUT", "/api/v1/ducks/" + id, updateJson("10", 0, 0)))
+                    : after(headStart, () -> add("Red", "Large", "10", 1)));
 
-        boolean editWon = replies.get(10).status() == 200;
-        if (editWon) {
-            // the edit saw version 0, so no add had committed; all 20 adds came after it
-            assertThat(count("SELECT quantity FROM duck")).isEqualTo(20);
-        } else {
-            assertThat(replies.get(10).status()).isEqualTo(409);
-            assertThat(count("SELECT quantity FROM duck")).isEqualTo(1020);
+            boolean editWon = replies.get(10).status() == 200;
+            outcomes.add(editWon);
+            assertThat(replies.get(10).status()).isIn(200, 409);
+            // an edit that won saw version 0, so no add had committed; all 20 adds came after it
+            assertThat(count("SELECT quantity FROM duck")).isEqualTo(editWon ? 20 : 1020);
         }
+        assertThat(outcomes).containsExactlyInAnyOrder(true, false);
     }
 
     /** The delete wins only if no add committed first; either way every accepted unit survives. */
-    @RepeatedTest(5)
+    @Test
     void addsRacingWithADeleteNeverDeleteUnseenStock() throws Exception {
-        long id = add("Yellow", "XSmall", "1", 1).body().get("id").asLong();
+        Set<Boolean> outcomes = new HashSet<>();
+        for (int round = 0; round < RACE_ROUNDS; round++) {
+            jdbc.execute("TRUNCATE TABLE duck");
+            long id = add("Yellow", "XSmall", "1", 1).body().get("id").asLong();
+            int headStart = round - RACE_ROUNDS / 2;
 
-        List<Reply> replies = simultaneously(21, i -> i == 10
-                ? send("DELETE", "/api/v1/ducks/" + id + "?version=0", null)
-                : add("Yellow", "XSmall", "1", 1));
+            List<Reply> replies = simultaneously(21, i -> i == 10
+                    ? after(-headStart, () -> send("DELETE", "/api/v1/ducks/" + id + "?version=0", null))
+                    : after(headStart, () -> add("Yellow", "XSmall", "1", 1)));
 
-        boolean deleteWon = replies.get(10).status() == 204;
-        assertThat(replies.get(10).status()).isIn(204, 409);
-        assertThat(count("SELECT count(*) FROM duck WHERE NOT deleted")).isEqualTo(1);
-        assertThat(count("SELECT sum(quantity) FROM duck")).isEqualTo(21);
-        // a delete that won removed only the single unit it had seen
-        assertThat(count("SELECT coalesce(sum(quantity), 0) FROM duck WHERE deleted")).isEqualTo(deleteWon ? 1 : 0);
+            boolean deleteWon = replies.get(10).status() == 204;
+            outcomes.add(deleteWon);
+            assertThat(replies.get(10).status()).isIn(204, 409);
+            assertThat(count("SELECT count(*) FROM duck WHERE NOT deleted")).isEqualTo(1);
+            assertThat(count("SELECT sum(quantity) FROM duck")).isEqualTo(21);
+            // a delete that won removed only the single unit it had seen
+            assertThat(count("SELECT coalesce(sum(quantity), 0) FROM duck WHERE deleted"))
+                    .isEqualTo(deleteWon ? 1 : 0);
+        }
+        assertThat(outcomes).containsExactlyInAnyOrder(true, false);
+    }
+
+    /**
+     * Two edits exchanging the prices of two ducks each wait for the other's index entry.
+     * PostgreSQL cancels one of them, which is a conflict to retry and not an internal error.
+     */
+    @RepeatedTest(20)
+    void swappingTwoPricesIsRefusedWithoutAnInternalError() throws Exception {
+        long ten = add("Red", "Large", "10", 1).body().get("id").asLong();
+        long twenty = add("Red", "Large", "20", 1).body().get("id").asLong();
+
+        List<Reply> replies = simultaneously(2, i -> i == 0
+                ? send("PUT", "/api/v1/ducks/" + ten, updateJson("20", 1, 0))
+                : send("PUT", "/api/v1/ducks/" + twenty, updateJson("10", 1, 0)));
+
+        assertThat(replies).extracting(Reply::status).isSubsetOf(409, 503);
+        assertThat(jdbc.queryForList("SELECT price::text FROM duck ORDER BY id", String.class))
+                .containsExactly("10.00", "20.00");
+    }
+
+    /** The same deadlock without relying on timing: the test holds one side of the cycle itself. */
+    @Test
+    void aDeadlockedEditIsAnsweredWith503() throws Exception {
+        long ten = add("Red", "Large", "10", 1).body().get("id").asLong();
+        long twenty = add("Red", "Large", "20", 1).body().get("id").asLong();
+        ExecutorService caller = Executors.newSingleThreadExecutor();
+        try (Connection other = connect(); Statement statement = other.createStatement()) {
+            other.setAutoCommit(false);
+            // only the edit may be chosen as the victim: this side does not look for deadlocks in time
+            statement.execute("SET deadlock_timeout = '20s'");
+            statement.execute("UPDATE duck SET price = 30 WHERE id = " + twenty);
+            Future<Reply> edit = caller.submit(
+                    () -> send("PUT", "/api/v1/ducks/" + ten, updateJson("20", 1, 0)));
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (count("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'") == 0) {
+                assertThat(System.nanoTime()).isLessThan(deadline);
+                Thread.sleep(10);
+            }
+
+            // closes the cycle; once the edit is cancelled, its duck still has this price
+            assertThatThrownBy(() -> statement.execute("UPDATE duck SET price = 10 WHERE id = " + twenty))
+                    .hasMessageContaining("ux_duck_active_identity");
+
+            assertThat(edit.get(10, TimeUnit.SECONDS).status()).isEqualTo(503);
+            other.rollback();
+        } finally {
+            caller.shutdownNow();
+        }
     }
 
     @RepeatedTest(10)

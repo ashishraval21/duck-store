@@ -17,8 +17,9 @@ import java.math.BigDecimal;
  * @param version  version the caller last read, used to detect concurrent changes
  */
 public record UpdateDuckRequest(
-        @NotNull @DecimalMin("0.01") @DecimalMax(DuckLimits.MAX_PRICE) @Digits(integer = 10, fraction = 2) BigDecimal price,
-        @NotNull @Min(0) @Max(DuckLimits.MAX_QUANTITY) Integer quantity,
+        @NotNull @DecimalMin("0.01") @DecimalMax(DuckLimits.MAX_PRICE) @Digits(integer = 10, fraction = 2)
+        BigDecimal price,
+        @NotNull @Min(0) @Max(DuckLimits.MAX_STOCK) Integer quantity,
         @NotNull Long version) {
 
     /** Normalises the price before it is validated. */

@@ -18,6 +18,6 @@ class SeaShipping implements ShippingCharge {
 
     @Override
     public List<BreakdownLine> lines(int quantity) {
-        return List.of(new BreakdownLine(BreakdownLine.Code.SHIPPING, "Sea shipping, flat USD 400", FLAT));
+        return List.of(new BreakdownLine(BreakdownLine.Code.SHIPPING, "Sea shipping, flat USD " + FLAT, FLAT));
     }
 }

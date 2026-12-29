@@ -38,6 +38,6 @@ flowchart LR
 | Logs | Standard output to CloudWatch; add a request correlation id |
 | Monitoring | Add Micrometer metrics (latency, error rate, pool saturation); alarms on 5xx and database connections. Only health is exposed today |
 | Pipeline | CI builds and tests; a deploy job would push images and roll the service |
-| Migrations | Today Flyway runs at start-up (it takes a database lock, so instances do not collide). In production run it as a one-off step before the rollout |
+| Migrations | Today Flyway runs at start-up (it takes a database lock, so instances do not collide). In production run it as a one-off step before the rollout, with a higher `DB_STATEMENT_TIMEOUT`: the 5-second limit applies to migrations too, and a slower one stops start-up |
 | Rollback | Redeploy the previous image. Keep migrations backward compatible (add first, remove a release later); restore from point-in-time backup only for data damage |
 | Database access | Private subnets; the application user without DDL rights once migrations run separately |

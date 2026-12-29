@@ -5,8 +5,11 @@ import java.math.BigDecimal;
 /** Input limits shared by the request DTOs. */
 final class DuckLimits {
 
-    /** Keeps single values well inside the INTEGER column; accumulated overflow is handled separately. */
-    static final int MAX_QUANTITY = 1_000_000_000;
+    /** Most units one add may bring; accumulated overflow is handled separately. */
+    static final int MAX_ADDED_QUANTITY = 1_000_000_000;
+
+    /** Most units one duck may hold: whatever adds can accumulate, an edit must accept too. */
+    static final int MAX_STOCK = Integer.MAX_VALUE;
 
     /**
      * The largest value of the NUMERIC(12,2) column. Needed besides {@code @Digits}, whose digit

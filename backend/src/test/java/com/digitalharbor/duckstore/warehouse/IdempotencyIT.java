@@ -34,6 +34,16 @@ class IdempotencyIT extends IntegrationTest {
         assertThat(stock()).isEqualTo(101);
     }
 
+    /** Keys are kept for ever, so a stored answer may come from a version whose response had more fields. */
+    @Test
+    void aRetryIsAnsweredFromAResponseStoredByAnOlderVersion() {
+        Reply first = addWithKey("k-1", TEN);
+        jdbc.update("UPDATE idempotency_key SET response_body = replace(response_body, '}', ',\"gone\":1}')");
+
+        assertThat(addWithKey("k-1", TEN)).isEqualTo(first);
+        assertThat(stock()).isEqualTo(100);
+    }
+
     @Test
     void theSameKeyWithADifferentRequestIsRefused() {
         addWithKey("k-1", TEN);
@@ -93,7 +103,10 @@ class IdempotencyIT extends IntegrationTest {
     @ValueSource(strings = {"", "has space",
             "01234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890"})
     void anUnusableKeyIsRejected(String key) {
-        assertThat(addWithKey(key, TEN).status()).isEqualTo(400);
+        Reply refused = addWithKey(key, TEN);
+
+        assertThat(refused.status()).isEqualTo(400);
+        assertThat(refused.body().get("errors").get(0).get("field").asText()).isEqualTo("Idempotency-Key");
         assertThat(stock()).isZero();
     }
 }
