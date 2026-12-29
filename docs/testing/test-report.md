@@ -1,9 +1,7 @@
 # Test report
 
-Run on 30 December 2026 on macOS. The backend ran directly on the host with Amazon Corretto 21; the
-frontend on Node 26. Docker was unavailable that day, so the integration tests ran against a local
-PostgreSQL 16.13 in place of the Testcontainers PostgreSQL 17 they normally use. The last full run
-with Testcontainers was on 26 December, before the latest changes.
+Run on 30 December 2026 on macOS from a fresh clone, with Amazon Corretto 21 and Node 26. Integration
+tests used PostgreSQL 17 through Testcontainers.
 
 | Suite | Tests | Failed |
 |-------|-------|--------|
@@ -17,8 +15,7 @@ with Testcontainers was on 26 December, before the latest changes.
 | Backend (JaCoCo, unit + integration) | 97.3% | 81.6% |
 | Frontend (V8) | 98% | 91% |
 
-The browser tests ran against the real API and PostgreSQL 16.13, with the UI served by Vite instead
-of nginx.
+The browser tests ran against the docker compose stack: nginx, the API and PostgreSQL 17.
 
 ## Critical scenarios
 
@@ -48,7 +45,7 @@ different-price, two-instance and add/delete tests failed too.
 
 ## Load
 
-Measured on 30 December on an Apple M2 Pro with 100,000 ducks, 20 parallel clients and everything on
+Measured on 30 December on an Apple M2 Pro with PostgreSQL 16.13, without Docker, 100,000 ducks, 20 parallel clients and everything on
 the same machine. Each figure is the range of three 4-second rounds after a warm-up.
 
 | Request | Per second | Median | 99th percentile |
@@ -62,9 +59,13 @@ machine, not a capacity figure for production.
 
 ## Manual checks
 
-Run on 30 December, without Docker:
+Run on 30 December with docker compose:
 
-- Upgrade of a database at migration V2: V3 applied, stock kept, new keys replayed. A key recorded
+- Database stopped: `503` at once, readiness `503`, liveness `200`; recovery after restart.
+- The script is served compressed: 597 kB becomes 216 kB.
+- A body of 16,384 bytes is accepted, and one byte more is refused with `413`.
+
+- Upgrade of a database made by the previous version: V3 applied, stock kept, new keys replayed. A key recorded
   before the upgrade was refused with `422`, and nothing was added twice.
 - `npm run lint`: no findings.
 
@@ -84,7 +85,5 @@ Run on 24 December, before these changes:
 ## Not covered
 
 - The GitHub Actions workflow has never run.
-- The compression settings in `nginx.conf` have not been run in the container yet.
-- The browser tests have not run against the nginx container yet; CI is set up to do that.
 - No long-running soak test, and no container image scan. `npm audit` reported no vulnerabilities; an OSV
   check of 86 Java runtime dependencies listed 8 advisory entries, all Spring (see the README).
